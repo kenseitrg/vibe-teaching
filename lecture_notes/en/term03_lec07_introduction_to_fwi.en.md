@@ -145,20 +145,26 @@ The summed gradient decomposes into physically meaningful parts (Figure 6): the 
 
 ### 2.4 Which wavenumbers does FWI update?
 
-One question is left hanging by the gradient anatomy: *why* do diving waves update the long-wavelength (tomographic) part of the model and reflections the short-wavelength part? The answer is a single elegant relation. At a scattering point, the model update contains the wavenumber vector that is the **difference of the two slowness vectors** pointing from the scattering point back toward the source and the receiver (Figure 7). Its magnitude is
+One question is left hanging by the gradient anatomy: *why* do diving waves update the long-wavelength (tomographic) part of the model and reflections the short-wavelength part? The answer is a single elegant relation. At a scattering point, the model update contains the wavenumber vector that is the **sum of the two slowness vectors** pointing from the scattering point back toward the source and the receiver (Figure 7). It lies on the bisector between them, and its magnitude is
 
 $$ |k| \;=\; \frac{2 f}{v}\,\cos\frac{\theta}{2}, $$
 
-where $\theta$ is the **illumination angle** between those two directions (Sirgue & Pratt 2004). Now take the two end members:
+where $\theta$ is the **illumination angle** between those two directions (Sirgue & Pratt 2004).
+
+**Why it works.** The update's phase is simply the total two-leg path $S \to$ point $\to R$, measured in wavelengths — one oscillation per $\lambda$ of added path — so it oscillates only where moving the point changes *both legs together*, and stays smooth wherever one leg's gain exactly pays for the other's loss. The equal-path loci are the Fresnel ellipses of §1.3 (the impulse-response "smiles" of Figure 5), and the update paints stripes across that family: $\lambda/2$-fine under the pair (reflection), broad and smooth along the ray path (transmission).
+
+Now take the two end members:
 
 - **Reflection (back-scattering):** source and receiver both sit above the scattering point — the two directions are nearly *parallel*, $\theta \to 0$, $\cos(\theta/2) \to 1$: the update carries the **maximum wavenumber** $2f/v$ — half the wavelength. Reflections build the short-wavelength, reflectivity-scale part of the model.
 - **Diving wave (near-transmission):** the wave passes *through* the point — the two directions are nearly *anti-parallel*, $\theta \to 180°$, $\cos(\theta/2) \to 0$: the update carries only **long wavelengths**. Diving waves build the smooth, tomographic background.
+
+> **Sum or difference?** In diffraction tomography the same relation is written as a *difference*: the update wavenumber equals the incident propagation direction (source $\to$ scatterer) *minus* the scattered one (scatterer $\to$ receiver). There is no contradiction — the two conventions define the receiver-side vector with opposite directions: pointing *back* from the scatterer toward the receiver (our Figure 7) or pointing *forward*, away from it. Flipping one vector turns the sum into a difference, and the two forms describe the same wavenumber. Sirgue & Pratt (2004) define both unit vectors pointing *into* the scatterer ($\hat{\mathbf{s}}$ from the source, $\hat{\mathbf{r}}$ from the receiver) and write the update wavenumber as their sum, $\mathbf{k} = k_0(\hat{\mathbf{s}} + \hat{\mathbf{r}})$.
 
 This single picture ties the lecture together: it explains the gradient anatomy of Figure 6, the practice of doing refraction FWI first and reflection FWI after (§2.7), the resolution claims of §1.3 and §3.1, and — with offset controlling $\theta$ — why long offsets are essential for FWI: only they provide near-transmitted illumination that updates the deep background.
 
 ![](figures/term03_lec07/term03_lec07_wavenumber_illumination.png){width=95%}
 
-**Figure 7.** *Wavenumber illumination in FWI (after Sirgue & Pratt 2004; Métivier & Brossier 2026). (a) At a scattering point, the update direction is the difference of the slowness vectors toward source and receiver; its magnitude is set by the illumination angle $\theta$. (b) End members: reflections ($\theta \to 0$) inject short wavelengths — reflectivity scale; diving/transmitted waves ($\theta \to 180°$) inject long wavelengths — tomographic scale. Long offsets give near-transmitted ($\theta$ large) illumination, which is why they matter for updating the deep background.*
+**Figure 7.** *Wavenumber illumination in FWI (after Sirgue & Pratt 2004; Métivier & Brossier 2026). (a) At a scattering point, the update wavenumber is the sum of the slowness vectors pointing from the scatterer back toward the source and the receiver — it lies on their bisector; its magnitude is set by the illumination angle $\theta$. (b) End members: reflections ($\theta \to 0$) inject short wavelengths — reflectivity scale; diving/transmitted waves ($\theta \to 180°$) inject long wavelengths — tomographic scale. Long offsets give near-transmitted ($\theta$ large) illumination, which is why they matter for updating the deep background.*
 
 ### 2.5 Local optimization on a complicated surface
 
@@ -393,6 +399,7 @@ FWI does not replace the earlier ladder — it stands on it. Tomography and WEMV
 
 - Jones, I. F. (2019). Tutorial: the mechanics of waveform inversion. *First Break*, 37, 31–43. — The backbone of this lecture: gradient, RTM link, cycle skipping, workflow. `wiki/sources/jones2019_fwi_mechanics_tutorial.md`.
 - Pratt, R. G. (1999). Seismic waveform inversion in the frequency domain, Part 1. *Geophysics*, 64(3), 888–901. — Scale-model verification; resolution; starting-model criterion; Q effects. `wiki/sources/pratt1999_frequency_domain_fwi.md`.
+- Sirgue, L., & Pratt, R. G. (2004). Efficient waveform inversion and imaging: a strategy for selecting temporal frequencies. *Geophysics*, 69(1), 231–248. — Wavenumber illumination (§2.4, Figure 7); why offsets make frequencies redundant. `wiki/sources/sirgue2004_frequency_selection.md`.
 - Tarantola, A. (1984). Inversion of seismic reflection data in the acoustic approximation. *Geophysics*, 49(8), 1259–1266. — The founding paper. `wiki/sources/tarantola1984_inversion_acoustic.md`.
 - Métivier, L., & Brossier, R. (2026). A comprehensive review of strategies to mitigate non-convexity in full waveform inversion. *Geophys. J. Int.*, 247, 1–38. (CC-BY.) — The taxonomy of non-linearity work-arounds. `wiki/sources/metivier2026_fwi_nonconvexity_review.md`.
 - Bohlen, T. — *Full Waveform Inversion* lecture series, KIT, WS 2021/22 (`papers/fwi/FWI_Lecture_*.pdf`). — Deeper math (adjoint state, Born) plus the application galleries used here. `wiki/sources/bohlen_fwi_lecture_series.md`.

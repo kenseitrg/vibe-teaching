@@ -33,4 +33,5 @@ Term 3 Lecture 07 §1 (ray resolution limit, Fig. 3 and Fig. 7 of the paper reus
 ## Related sources
 
 - [Tarantola (1984)](tarantola1984_inversion_acoustic.md) — time-domain origin of the method.
+- [Sirgue & Pratt (2004)](sirgue2004_frequency_selection.md) — builds on this paper's frequency-domain framework: wavenumber illumination and the frequency-selection strategy.
 - [Jones (2019)](jones2019_fwi_mechanics_tutorial.md) — modern industrial view of the same workflow.

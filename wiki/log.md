@@ -1025,3 +1025,13 @@ After a timing estimate (~82–92 min for the first draft), applied the instruct
 - **Checkpoints 1–2** — 2-minute discuss-with-neighbour moments (half-period calc; cost-vs-frequency calc), in notes and deck.
 
 Deliverables after expansion: notes 27 pp. / 21 figures; deck 52 slides / 26 figure slides; timing ≈ 100 min untrimmed — trim candidates noted in lecture_ready (§2 gradient slides, scale-model-verdict merge). Pending instructor review; RU after approval.
+
+## [2026-11-05] fix | Term 3 Lecture 07 §2.4: sum vs difference of slowness vectors (after source check)
+
+Verified the wavenumber-illumination claim against Sirgue & Pratt (2004) (`papers/fwi/sirgue2003.pdf`, extracted to `_raw_text/sirgue2003.txt`). The paper's eq. (11) and Fig. 1: the update wavenumber is **k = k0(ŝ + r̂)** — the SUM of the source→scatterer and receiver→scatterer unit vectors. Our lecture/figure wrongly said "difference of the two slowness vectors pointing from the scattering point back toward the source and the receiver"; with those drawn directions it must be the sum (the difference convention belongs to propagation-direction vectors in diffraction tomography, where the receiver-side vector points scatterer→receiver — flipping it turns sum into difference). The magnitude formula (2f/v)cos(θ/2) and the end members were already correct and consistent only with the sum.
+
+Changes: lecture §2.4 text + Figure 7 caption fixed; "Sum or difference?" aside added; `plot_wavenumber_illumination.py` now draws k ∝ p_s + p_r along the bisector (PNG regenerated, collision QC via figure-maker); new source page `sirgue2004_frequency_selection.md` + index row + reading-list entry; EN PDF re-rendered.
+
+## [2026-11-05] edit | Term 3 Lecture 07 §2.4: "Why it works" geometric intuition added
+
+After the |k| = (2f/v)cos(θ/2) formula, added the instructor-approved intuition: the update's phase = the total two-leg path S→point→R (Sirgue & Pratt eq. 11), one oscillation per λ of added path — oscillates only where both legs change together, smooth where one leg's gain pays the other's loss; equal-path loci = Fresnel ellipses (§1.3, Figure 5 impulse-response smiles), update paints stripes across them (λ/2 under the pair → reflection; broad/smooth along the ray path → transmission). EN PDF re-rendered.

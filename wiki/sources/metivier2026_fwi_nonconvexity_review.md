@@ -37,4 +37,5 @@ Source for Term 3 Lecture 07 §2 (problem formulation, non-linearity, and the wo
 ## Related sources
 
 - [Jones (2019)](jones2019_fwi_mechanics_tutorial.md) — mechanics-level tutorial.
+- [Sirgue & Pratt (2004)](sirgue2004_frequency_selection.md) — wavenumber illumination underlying frequency-continuation strategies.
 - [Virieux & Operto (2009)] and Virieux et al. (2017) tutorials referenced within — classic overviews.

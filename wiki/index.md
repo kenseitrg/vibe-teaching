@@ -201,6 +201,7 @@ This wiki is a persistent, compounding knowledge base for the undergraduate seis
 | [Paradigm QAPP/QEST](sources/paradigm_qapp_qest.md) | Q compensation and estimation reference guide (production parameters) | software doc | draft |
 | [Tarantola (1984)](sources/tarantola1984_inversion_acoustic.md) | Inversion of seismic reflection data in the acoustic approximation — founding FWI paper | paper | draft |
 | [Pratt (1999)](sources/pratt1999_frequency_domain_fwi.md) | Frequency-domain waveform inversion, Part 1 — scale-model verification, resolution, starting model | paper | draft |
+| [Sirgue & Pratt (2004)](sources/sirgue2004_frequency_selection.md) | Efficient waveform inversion: wavenumber illumination, frequency-selection strategy | paper | draft |
 | [Jones (2019)](sources/jones2019_fwi_mechanics_tutorial.md) | Tutorial: the mechanics of waveform inversion — gradient, RTM link, cycle skipping | paper | draft |
 | [Métivier & Brossier (2026)](sources/metivier2026_fwi_nonconvexity_review.md) | Review of strategies to mitigate non-convexity in FWI (CC-BY) | paper | draft |
 | [Zhang & Dai (2015)](sources/zhang2015_land_data_fwi.md) | Land Data FWI: methods and strategies (SPE-177571) | paper | draft |

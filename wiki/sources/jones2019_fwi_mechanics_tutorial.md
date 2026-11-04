@@ -37,4 +37,5 @@ Primary source for Term 3 Lecture 07 (Introduction to FWI): problem formulation,
 
 - [Tarantola (1984)](tarantola1984_inversion_acoustic.md) — original formulation of the gradient method.
 - [Pratt (1999)](pratt1999_frequency_domain_fwi.md) — frequency-domain view, resolution, starting-model requirement.
+- [Sirgue & Pratt (2004)](sirgue2004_frequency_selection.md) — which wavenumbers each pair illuminates; why offsets make frequencies redundant.
 - [Métivier & Brossier review](metivier2026_fwi_nonconvexity_review.md) — systematic taxonomy of non-linearity mitigations.
