@@ -166,7 +166,7 @@ This single picture ties the lecture together: it explains the gradient anatomy 
 
 ### 2.5 Local optimization on a complicated surface
 
-Given the gradient, a line search picks the step length; repeated gradient + line-search cycles descend the misfit surface (steepest descent; in practice non-linear conjugate gradients or quasi-Newton schemes such as L-BFGS). Figure 7 visualizes this on a toy two-parameter problem: the misfit valley, the gradient direction at the starting model, the line-search minimum along that direction, and the next iteration.
+Given the gradient, a line search picks the step length; repeated gradient + line-search cycles descend the misfit surface (steepest descent; in practice non-linear conjugate gradients or quasi-Newton schemes such as L-BFGS). Figure 8 visualizes this on a toy two-parameter problem: the misfit valley, the gradient direction at the starting model, the line-search minimum along that direction, and the next iteration.
 
 ![](figures/term03_lec07/term03_lec07_cost_function_descent.png){width=95%}
 
@@ -219,7 +219,7 @@ The research community has produced a rich toolbox for making FWI survive its ow
 
 **(d) Extended formulations.** Add auxiliary degrees of freedom that let an imperfect model fit the data, then penalize them: wavefield reconstruction inversion (WRI; van Leeuwen & Herrmann 2013), extended-source and extended-reflectivity methods. These are the research frontier transitioning to practice.
 
-**(e) Better starting models.** The blunt instrument that never fails: ray tomography, WEMVA (migration-velocity analysis by gather flattening), or interpretation-guided model building before FWI. On land data — where low frequencies are missing/too noisy and offsets are limited — the starting model is often the decisive factor. Figure 11 shows the land case: a gradient starting model cycle-skips the reflection data; a phase-tolerant objective (DFPD; Zhang & Dai 2015) survives it and updates in the correct direction, after which conventional FWI can take over.
+**(e) Better starting models.** The blunt instrument that never fails: ray tomography, WEMVA (migration-velocity analysis by gather flattening), or interpretation-guided model building before FWI. On land data — where low frequencies are missing/too noisy and offsets are limited — the starting model is often the decisive factor. Figure 12 shows the land case: a gradient starting model cycle-skips the reflection data; a phase-tolerant objective (DFPD; Zhang & Dai 2015) survives it and updates in the correct direction, after which conventional FWI can take over.
 
 ![](figures/term03_lec07/term03_lec07_land_cycle_skipping.png){width=70%}
 
@@ -297,11 +297,11 @@ Land FWI lags marine FWI by almost a decade (Plessix et al. 2010; Zhang & Dai 20
 
 - **No simple water layer.** Marine FWI exploits a homogeneous, well-known 1500 m/s layer over the whole survey. Land has a heterogeneous, unconsolidated, strongly variable near surface — the upper part of the section of our statics lectures — with topography.
 - **Topography** must be honoured in the modelling (curvilinear grids; Wang et al. 2020), or phase errors appear that the inversion misattributes to the subsurface.
-- **Strong near-surface wavefield.** Guided waves and shallow reverberants dominate synthetic gathers while being absent (or incoherent) in field data — they must be attenuated *in both* field and synthetic domains (Figure 17).
+- **Strong near-surface wavefield.** Guided waves and shallow reverberants dominate synthetic gathers while being absent (or incoherent) in field data — they must be attenuated *in both* field and synthetic domains (Figure 19).
 - **Noise and S/N.** Ground roll, cultural noise, wind — land records are noisier, and FWI fits *everything*, including noise, unless it is controlled (but heavy processing is also dangerous: FWI wants data as close to "physics" as possible).
-- **Elasticity everywhere.** Strong $S$-wave generation and mode conversions in the near surface make the acoustic approximation untenable (recall Figure 16).
+- **Elasticity everywhere.** Strong $S$-wave generation and mode conversions in the near surface make the acoustic approximation untenable (recall Figure 18).
 - **Source signature and coupling.** Every vibrator/dynamite shot has its own signature, ground coupling varies shot-by-shot, and the source wavelet enters the forward modelling directly (§4.5).
-- **Acquisition geometry.** Short offsets and irregular sampling limit diving-wave illumination; missing low frequencies complete the trap that makes reflection FWI cycle-skip (Figure 11).
+- **Acquisition geometry.** Short offsets and irregular sampling limit diving-wave illumination; missing low frequencies complete the trap that makes reflection FWI cycle-skip (Figure 12).
 
 ![](figures/term03_lec07/term03_lec07_land_noise_conditioning.png){width=100%}
 
@@ -325,7 +325,7 @@ Two published land workflows show the payoff when these obstacles are met head-o
 
 Every unmodelled physical effect becomes a systematic data mismatch, which FWI absorbs as model error:
 
-- **Elasticity** — mode conversions, surface waves; solved in principle by elastic FWI (Figure 16) at 10–100× the acoustic cost, with the cross-talk problem of §3.3.
+- **Elasticity** — mode conversions, surface waves; solved in principle by elastic FWI (Figure 18) at 10–100× the acoustic cost, with the cross-talk problem of §3.3.
 - **Anisotropy** — modern imaging is TTI/anisotropic; FWI must invert $\varepsilon$, $\delta$ (and $V_p$) jointly or inherit biased velocities. Usually anisotropy parameters are constrained externally (wells, tomography) and FWI updates $V_p$ only.
 - **Absorption** — real rocks attenuate; the forward engine must include $Q$ with its physically required **dispersion** (Term 2 Lecture 01), otherwise velocity and attenuation are ambiguous (Hak & Mulder 2011; Keating & Innanen 2016). Pratt's scale model (Figure 11b) is the cautionary display: a wrong $Q$ in the engine produced the cross-talk artifacts that the correct $Q$ removed. Visco-acoustic FWI inverts for $Q$ itself — promising, but couples strongly to amplitudes and source signature.
 
@@ -344,7 +344,7 @@ FWI is sometimes advertised as "no processing needed — feed the raw shots." Th
 - Light denoising and amplitude recovery are applied; **multiples and ghosts can stay** in the data when two-way full-physics modelling reproduces them — they are signal;
 - For Born-approximation (single-scattering) reflection FWI, multiples *must* be removed — the engine cannot make them;
 - Geometry errors, dead channels, polarity flips, and acquisition footprints all leak into the gradient — data conditioning (Term 3 Lecture 04; Cova et al. 2017) is part of the workflow;
-- The final QC is always the same pair: **data fit** (red vs. blue wiggles, Figure 9) and **image quality** with the updated model (Figure 13) — a velocity model is only as good as the data it explains and the image it enables.
+- The final QC is always the same pair: **data fit** (red vs. blue wiggles, Figure 10) and **image quality** with the updated model (Figure 14) — a velocity model is only as good as the data it explains and the image it enables.
 
 ## 5. Summary
 
