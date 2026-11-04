@@ -204,6 +204,7 @@ This wiki is a persistent, compounding knowledge base for the undergraduate seis
 | [Sirgue & Pratt (2004)](sources/sirgue2004_frequency_selection.md) | Efficient waveform inversion: wavenumber illumination, frequency-selection strategy | paper | draft |
 | [Jones (2019)](sources/jones2019_fwi_mechanics_tutorial.md) | Tutorial: the mechanics of waveform inversion — gradient, RTM link, cycle skipping | paper | draft |
 | [Métivier & Brossier (2026)](sources/metivier2026_fwi_nonconvexity_review.md) | Review of strategies to mitigate non-convexity in FWI (CC-BY) | paper | draft |
+| [Warner et al. (2013)](sources/warner2013_anisotropic_3d_fwi.md) | Anisotropic 3D FWI: Tommeliten Alpha field case, half-cycle criterion, cycle-skipping QA, 13-step workflow | paper | draft |
 | [Zhang & Dai (2015)](sources/zhang2015_land_data_fwi.md) | Land Data FWI: methods and strategies (SPE-177571) | paper | draft |
 | [Wang et al. (2020)](sources/wang2020_land_fwi_challenges.md) | Land FWI: challenges and possibilities (EAGE) | paper | draft |
 | [Sheng et al. (2022)](sources/sheng2022_land_fwi_imaging.md) | Full-waveform inversion and FWI imaging for land data (TGS/Pemex) | paper | draft |

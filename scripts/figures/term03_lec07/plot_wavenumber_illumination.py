@@ -188,12 +188,6 @@ def main() -> None:
         arrowprops=dict(arrowstyle="->", color="#0072B2", lw=1.6),
     )
     axb.plot(*xc, "o", ms=6, color="k")
-    axb.annotate(
-        "",
-        xy=xc + np.array([0.13, 0.0]),
-        xytext=xc + np.array([-0.13, 0.0]),
-        arrowprops=dict(arrowstyle="<->", color="k", lw=1.6),
-    )
     axb.text(
         0.52,
         y0 - 0.05,
@@ -243,16 +237,8 @@ def main() -> None:
             ),
         )
 
-    # Short |k| bar across the ray at the turning point (t = 0.5):
-    # near-transmitted illumination -> small wavenumber. No dot: the diving
-    # wave turns around smoothly, there is no scatterer.
-    xd = bez_point(0.5)
-    axb.annotate(
-        "",
-        xy=xd + np.array([0.05, 0.0]),
-        xytext=xd + np.array([-0.05, 0.0]),
-        arrowprops=dict(arrowstyle="<->", color="k", lw=1.6),
-    )
+    # No marker at the turning point: the diving wave turns around smoothly,
+    # there is no image point.
     axb.text(
         0.52,
         y1 - 0.05,
