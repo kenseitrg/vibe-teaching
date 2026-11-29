@@ -1,184 +1,152 @@
-"""Figure: Parabolic Radon — adjoint vs least-squares inverse.
+"""Compare the gain-matched adjoint and damped LS estimates of a Radon panel.
 
-Top: a CMP gather after approximate NMO (velocity between primaries
-and multiples). Primaries are properly NMO corrected (flat); multiples
-are undercorrected and keep residual moveout that is close to parabolic.
-
-Middle: the ADJOINT transform (stack along parabolas, m = L^H d).
-Energy smears across curvatures and the reconstruction L m does NOT
-reproduce the input — the operator pair (adjoint, reverse adjoint) is
-not an inverse pair.
-
-Bottom: the LEAST-SQUARES inverse, m = (L^H L + lambda I)^(-1) L^H d
-per frequency slice. Events focus into small blobs and the
-reconstruction matches the input to a few percent.
-
-What to notice: focusing in the Radon panel is not cosmetic — it is
-what decides how cleanly a mute can separate primaries from multiples.
-
-Data are synthesised directly in the frequency domain,
-    d(f, x) = sum_events amp * W(f) * exp(-2i*pi*f*(t0 + q*x^2)),
-so every event lies exactly on a parabolic trajectory of the operator
-(per-sample picking of trajectories would add timing jitter that no
-Radon operator can fit).
+Read down each column: the τ–q panel, then the input minus its reconstruction
+using all curvatures. The adjoint uses one fitted scalar gain so its residual
+shows what gain alone cannot fix. The orange line is a guide, not a mute.
 """
 
-import numpy as np
 import matplotlib.pyplot as plt
+import numpy as np
 
-DT, TMAX = 0.004, 2.4
-DX, XMAX = 50.0, 3000.0
-Q_LABEL = np.linspace(-40, 300, 69)            # residual Dt (ms) at far offset
+DT, NT = 0.004, 600
+X = np.arange(0.0, 3001.0, 50.0)  # offset in m
+MOVEOUT = np.arange(-40.0, 301.0, 5.0)  # residual moveout at far offset, ms
+FREQ = np.fft.rfftfreq(NT, DT)
+BAND = (5.0 <= FREQ) & (FREQ <= 90.0)
+DAMPING = 1e-4  # fraction of the largest eigenvalue of LᴴL at each frequency
+MUTE_GUIDE = 20.0  # ms at far offset (not applied)
+BLUE = "#005A8D"
 
-# Events in the *post-NMO* domain: t(x) = t0 + q * x^2,
-# with q expressed as residual moveout (ms) at XMAX.
-# (label, t0 [s], residual at far offset [ms], amplitude)
-EVENTS = [
-    ("primary 1", 0.55, -10, 1.0),
-    ("primary 2", 1.15,  -5, 0.9),
-    ("primary 3", 1.75,   0, 0.8),
-    ("multiple 1", 0.90, 60, 0.7),
-    ("multiple 2", 1.60, 105, 0.55),
-]
-F_DOM = 30.0                     # [Hz] dominant frequency of the wavelet
-BAND = (5.0, 90.0)               # [Hz] frequencies used in the inversion
-LAM_FRAC = 1e-4                  # damping as fraction of ||G||^2
+# (intercept time in s, residual moveout at far offset in ms, amplitude)
+PRIMARIES = [(0.55, -10, 1.0), (1.15, -5, 0.9), (1.75, 0, 0.8)]
+MULTIPLES = [(0.90, 60, 0.7), (1.60, 105, 0.55)]
 
 
-def ricker(f_dom, n, dt):
-    """Ricker wavelet, centred at sample (n - 1) / 2."""
-    t = (np.arange(n) - (n - 1) / 2) * dt
-    return (1 - 2 * (np.pi * f_dom * t) ** 2) * np.exp(-(np.pi * f_dom * t) ** 2)
+def synthetic_spectra(events):
+    """Generate Ricker events on exact parabolas without rounding the delays."""
+    t = DT * np.arange(-20, 21)
+    wt = (np.pi * 30.0 * t) ** 2
+    wavelet = (1 - 2 * wt) * np.exp(-wt)
+    f = FREQ[BAND, None]
+    spectrum = np.fft.rfft(wavelet, n=NT)[BAND, None] * np.exp(2j * np.pi * f * 20 * DT)
+    data = np.zeros((len(f), len(X)), dtype=complex)
+    for tau, moveout, amplitude in events:
+        t = tau + 1e-3 * moveout * (X / X[-1]) ** 2
+        data += amplitude * spectrum * np.exp(-2j * np.pi * f * t)
+    return data
 
 
-# --- data: synthesised in the frequency domain ---------------------------------
-nt = int(TMAX / DT)
-x = np.arange(0.0, XMAX + DX, DX)
-nx = len(x)
-freqs = np.fft.rfftfreq(nt, DT)
-nf = len(freqs)
-q_axis = Q_LABEL * 1e-3 / XMAX ** 2       # [s/m^2]
-band = np.where((freqs >= BAND[0]) & (freqs <= BAND[1]))[0]
-
-wav = ricker(F_DOM, 41, DT)
-# spectrum re-centred at t = 0 (the time-domain wavelet starts at sample 0)
-W = np.fft.rfft(wav, n=nt) * np.exp(2j * np.pi * freqs * 20 * DT)
-
-data_f = np.zeros((nf, nx), dtype=complex)
-for _, t0, res_ms, amp in EVENTS:
-    q = res_ms * 1e-3 / XMAX ** 2
-    for k in band:
-        data_f[k, :] += amp * W[k] * np.exp(-2j * np.pi * freqs[k] * (t0 + q * x ** 2))
-data = np.fft.irfft(data_f, n=nt, axis=0)
+def to_time(spectra):
+    """Pad the omitted frequencies with zeros before the inverse FFT."""
+    full = np.zeros((len(FREQ), spectra.shape[1]), dtype=complex)
+    full[BAND] = spectra
+    return np.fft.irfft(full, n=NT, axis=0)
 
 
-# --- forward operator: d(f) = L^T m(f),  L(q,x) = exp(-2i*pi*f*q*x^2) -----------
-def L_op(f):
-    return np.exp(-2j * np.pi * f * np.outer(q_axis, x ** 2))
+def radon_operator():
+    """L[f, x, q] maps a curvature model to offset traces at each frequency."""
+    qx2 = 1e-3 * (X[:, None] / X[-1]) ** 2 * MOVEOUT[None, :]
+    return np.exp(-2j * np.pi * FREQ[BAND, None, None] * qx2)
 
 
-# adjoint panel (scaled by 1/nx for display) and damped LS panel
-M_adj = np.zeros((len(q_axis), nf), dtype=complex)
-M_ls = np.zeros_like(M_adj)
-for k in band:
-    L = L_op(freqs[k])
-    G = L.conj() @ L.T
-    M_adj[:, k] = (L.conj() @ data_f[k, :]) / nx
-    M_ls[:, k] = np.linalg.solve(
-        G + LAM_FRAC * np.linalg.norm(G, 2) * np.eye(len(q_axis)),
-        L.conj() @ data_f[k, :])
+def compare_models(data_f, operator):
+    """Return adjoint and damped LS models and their unmuted residual gathers."""
+    adjoint = operator.conj().swapaxes(1, 2)
+    backprojection = adjoint @ data_f[..., None]
+    gram = adjoint @ operator
+    damping = DAMPING * np.linalg.eigvalsh(gram)[:, -1, None, None]
+    least_squares = np.linalg.solve(gram + damping * np.eye(len(MOVEOUT)), backprojection)
+
+    data = to_time(data_f)
+    adjoint_recon = to_time((operator @ backprojection)[..., 0])
+    # Fit one scalar in data space, not one gain per trace, event or frequency.
+    # This minimizes ||data − gain * adjoint_recon||₂ without changing its shape.
+    gain = np.vdot(adjoint_recon, data) / np.vdot(adjoint_recon, adjoint_recon)
+    models = [to_time(gain * backprojection[..., 0]), to_time(least_squares[..., 0])]
+    residuals = [data - gain * adjoint_recon,
+                 data - to_time((operator @ least_squares)[..., 0])]
+    print(f"Fitted adjoint gain: {gain:.4g}")
+    return models, residuals
 
 
-def to_time(M):
-    """Inverse temporal FFT of a q-f panel; keep only signal band."""
-    Mf = np.zeros((len(q_axis), nt), dtype=complex)
-    Mf[:, :nf] = M
-    return np.fft.irfft(Mf, n=nt, axis=1)
+def plot_section(ax, section, coordinates, clip, xlabel):
+    """Place samples at pixel centers, with time increasing downward."""
+    half_step = (coordinates[1] - coordinates[0]) / 2
+    ax.imshow(section, cmap="gray", vmin=-clip, vmax=clip, aspect="auto",
+              interpolation="nearest",
+              extent=(coordinates[0] - half_step, coordinates[-1] + half_step,
+                      (NT - 0.5) * DT, -DT / 2))
+    ax.set(ylim=(1.94, 0.40), yticks=[0.5, 0.9, 1.3, 1.7], xlabel=xlabel)
+    ax.tick_params(labelsize=9)
 
 
-def data_recon(M):
-    """Data-space reconstruction d = L^T m per frequency, then inverse FFT."""
-    Drec = np.zeros((nf, nx), dtype=complex)
-    for k in band:
-        Drec[k, :] = L_op(freqs[k]).T @ M[:, k]
-    return np.fft.irfft(Drec, n=nt, axis=0)
+def main():
+    data_f = synthetic_spectra(PRIMARIES + MULTIPLES)
+    data = to_time(data_f)
+    models, residuals = compare_models(data_f, radon_operator())
+
+    fig, axes = plt.subplots(2, 3, figsize=(12, 7.1))
+    fig.subplots_adjust(left=0.074, right=0.972, bottom=0.125, top=0.855,
+                        hspace=0.42, wspace=0.29)
+    fig.suptitle("Parabolic Radon: least squares fits the input better",
+                 fontsize=17, fontweight="bold", y=0.975)
+    fig.text(0.5, 0.922, "Same input, same mapping back to offset; only the Radon estimate changes.",
+             ha="center", fontsize=11)
+
+    guide, input_ax = axes[:, 0]
+    guide.set_axis_off()
+    guide.text(0.0, 0.93, "Read down each column", fontsize=12, fontweight="bold",
+               va="top", transform=guide.transAxes)
+    guide.text(0.0, 0.74, "1. Estimate the τ–q panel.\n"
+                          "2. Map the full panel back to offset.\n"
+                          "3. Subtract it from the input.",
+               fontsize=10.5, linespacing=1.6, va="top", transform=guide.transAxes)
+    guide.text(0.0, 0.24, "Orange: example mute boundary.\nNo mute is applied here.",
+               color=BLUE, fontsize=11, va="top", transform=guide.transAxes)
+
+    # Contrast is shared within each domain, never adjusted per panel.
+    gather_clip = 0.75 * np.abs(data).max()
+    visible = MOVEOUT <= 150
+    radon_clip = 0.30 * max(np.abs(model[:, visible]).max() for model in models)
+    plot_section(input_ax, data, X, gather_clip, "Offset (m)")
+    input_ax.set(xlim=(0, X[-1]), xticks=[0, 1000, 2000, 3000], ylabel="Time (s)",
+                 title="Input CMP gather (after NMO)")
+    for label, (tau, moveout, _) in zip(("M₁", "M₂"), MULTIPLES):
+        offset = 2200
+        input_ax.annotate(label, xy=(offset, tau + 1e-3 * moveout * (offset / X[-1]) ** 2),
+                          xytext=(offset, tau - 0.075), ha="center", va="bottom",
+                          color="#00456D", fontsize=11, fontweight="bold",
+                          bbox=dict(facecolor="white", edgecolor="none", pad=1.0),
+                          arrowprops=dict(arrowstyle="->", color="#00456D"))
+
+    names = ("Adjoint (gain-matched)", "Damped least squares")
+    for col, (name, model, residual) in enumerate(zip(names, models, residuals), start=1):
+        panel_ax, residual_ax = axes[:, col]
+        plot_section(panel_ax, model[:, visible], MOVEOUT[visible], radon_clip,
+                     "Far-offset moveout (ms)")
+        panel_ax.set_title(name, fontweight="bold")
+        panel_ax.set_xticks([-40, 0, 40, 80, 120])
+        panel_ax.axvline(MUTE_GUIDE, color="#E69F00", ls="--", lw=1.5)
+        if col == 1:
+            panel_ax.set_ylabel("Intercept time τ (s)")
+        else:
+            panel_ax.tick_params(labelleft=False)
+
+        rel_rms = np.linalg.norm(residual) / np.linalg.norm(data)
+        print(f"{name}: residual RMS = {rel_rms:.2%} of input RMS")
+        plot_section(residual_ax, residual, X, gather_clip, "Offset (m)")
+        residual_ax.set(xlim=(0, X[-1]), xticks=[0, 1000, 2000, 3000])
+        residual_ax.tick_params(labelleft=False)
+        residual_ax.set_title(f"Residual · {rel_rms:.1%} of input RMS", color=BLUE)
+
+    fig.text(0.5, 0.035,
+             "Input and residuals share one gray scale; both Radon panels share another. "
+             "One fitted gain for the entire adjoint model.", ha="center", fontsize=9.5)
+    path = "figures/term02_lec03/term02_lec03_parabolic_radon_ls.png"
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+    print(f"saved {path}")
 
 
-radj = to_time(M_adj)
-rls = to_time(M_ls)
-dadj = data_recon(M_adj)
-dls = data_recon(M_ls)
-
-rms = lambda a: float(np.sqrt(np.mean(a**2)))
-res_adj = rms(data - dadj) / rms(data) * 100
-res_ls = rms(data - dls) / rms(data) * 100
-print(f"adjoint reconstruction residual: {res_adj:.1f}%")
-print(f"LS reconstruction residual:      {res_ls:.1f}%")
-
-# --- figure ---------------------------------------------------------------------
-fig, axes = plt.subplots(2, 3, figsize=(15, 8))
-v = np.percentile(np.abs(data), 99.5)
-vp_adj = np.percentile(np.abs(radj), 99.5)   # per-panel clips: the raw adjoint
-vp_ls = np.percentile(np.abs(rls), 99.5)     # overshoots LS amplitudes ~17x
-QZOOM = (-40.0, 150.0)           # display range of the q axis (ms)
-qext = [QZOOM[0], QZOOM[1], TMAX, 0.0]
-# keep only the displayed q range: with the full 69-sample axis (-40..300 ms)
-# imshow would compress it into the extent and displace every event visually
-qdisp = (Q_LABEL >= QZOOM[0]) & (Q_LABEL <= QZOOM[1])
-xext = [0, XMAX, TMAX, 0.0]
-
-axes[0, 0].imshow(data, extent=xext, aspect="auto", cmap="gray", vmin=-v, vmax=v)
-axes[0, 0].set_title("CMP after approx. NMO\n(primaries flat, multiples "
-                     "undercorrected)")
-axes[0, 0].set_xlabel("Offset (m)")
-axes[0, 0].set_ylabel("Time (s)")
-
-axes[0, 1].imshow(radj[qdisp].T, extent=qext, aspect="auto", cmap="gray",
-                  vmin=-vp_adj, vmax=vp_adj)
-axes[0, 1].set_title("ADJOINT Radon panel\n(smearing across curvatures)")
-axes[0, 1].set_xlabel("Residual moveout at 3000 m (ms)")
-
-axes[0, 2].imshow(data - dadj, extent=xext, aspect="auto", cmap="gray",
-                  vmin=-v, vmax=v)
-axes[0, 2].set_title(f"Adjoint reconstruction fails\n"
-                     f"residual = {res_adj:.0f}% of data — NOT an inverse")
-axes[0, 2].set_xlabel("Offset (m)")
-
-axes[1, 0].imshow(data, extent=xext, aspect="auto", cmap="gray", vmin=-v, vmax=v)
-axes[1, 0].set_title("Input (repeated for comparison)")
-axes[1, 0].set_xlabel("Offset (m)")
-axes[1, 0].set_ylabel("Time (s)")
-
-axes[1, 1].imshow(rls[qdisp].T, extent=qext, aspect="auto", cmap="gray",
-                  vmin=-vp_ls, vmax=vp_ls)
-axes[1, 1].set_title("LEAST-SQUARES Radon panel\n(events focus into blobs)")
-axes[1, 1].set_xlabel("Residual moveout at 3000 m (ms)")
-
-axes[1, 2].imshow(data - dls, extent=xext, aspect="auto", cmap="gray",
-                  vmin=-v, vmax=v)
-axes[1, 2].set_title(f"LS reconstruction residual\n"
-                     f"{res_ls:.1f}% of data — invertible")
-axes[1, 2].set_xlabel("Offset (m)")
-
-# annotate event families in the LS panel. Arrows point at the focused
-# blobs (EVENTS above: primaries at q = -10..0 ms, multiples at 60/105 ms);
-# each label sits on its own side of the q = 20 ms mute line.
-axes[1, 1].axvline(20, color="crimson", ls="--", lw=1.5)
-axes[1, 1].annotate("primaries\n(q < 20 ms)", xy=(-10, 1.15), xytext=(-38, 0.85),
-                    color="royalblue", fontsize=10, ha="left", va="center",
-                    arrowprops=dict(arrowstyle="->", color="royalblue", lw=1.2))
-axes[1, 1].annotate("multiples", xy=(105, 1.60), xytext=(122, 2.18),
-                    color="crimson", fontsize=10, ha="center",
-                    arrowprops=dict(arrowstyle="->", color="crimson", lw=1.2))
-
-fig.suptitle("Parabolic Radon: redefine the forward transform as the "
-             "least-squares inverse of the adjoint", fontsize=14)
-fig.text(0.5, 0.01,
-         "Both panels describe the same data, but only the LS panel is a "
-         "faithful (invertible) representation — the prerequisite for muting "
-         "there and transforming back.",
-         ha="center", fontsize=11, color="0.25")
-fig.tight_layout(rect=(0, 0.035, 1, 0.93))
-fig.savefig("figures/term02_lec03/term02_lec03_parabolic_radon_ls.png",
-            dpi=150, bbox_inches="tight")
-print("saved term02_lec03_parabolic_radon_ls.png")
+if __name__ == "__main__":
+    main()

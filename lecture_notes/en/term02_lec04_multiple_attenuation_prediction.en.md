@@ -25,7 +25,7 @@ Prerequisites: Session 1; predictive deconvolution and the Wiener filter (Term 1
 
 ## 1. From discrimination to prediction
 
-The two fingerprints of Session 1 were *periodicity* and *excess moveout*. Kinematic methods exploited the second. The prediction family exploits the first — and, in SRME's case, its deeper meaning:
+The two fingerprints of Session 1 were *periodicity* and *excess moveout*. Kinematic methods exploited the second. Predictive deconvolution uses the first clue; SRME uses a different fact that holds even when there is no repeating delay:
 
 > A multiple is not merely *periodic*. It is **composed of primaries**: every surface multiple is two (or more) primary reflections connected at the surface. Predict the composition, and you have predicted the multiple — without a velocity model, without moveout, valid at all offsets including near offsets.
 
@@ -46,14 +46,14 @@ For a trace that contains a reverberating water layer, the prediction-error filt
 
 $$
 f[n] \;=\; \delta[n] - h[n-\alpha],
-\qquad \text{PEF output} = \text{trace} - \underbrace{(\text{trace} * h)}_{\text{prediction}}
+\qquad \text{PEF output} = \text{trace} - \underbrace{(\text{trace} * h)[n-\alpha]}_{\text{prediction}}
 $$
 
-where $h$ solves the same Wiener normal equations we derived for deconvolution. With $h \approx R_\text{bot}\,\delta$ the ideal predictor is a *shift and a scale* — the filter does almost nothing to non-repeating events (primaries) and annihilates the periodic train. On a zero-offset trace, or a CMP trace at small offset, this works exactly as advertised.
+where $h$ solves the same Wiener normal equations we derived for deconvolution. With $h \approx R_\text{surf}R_\text{bot}\,\delta \approx -R_\text{bot}\,\delta$ the ideal predictor is a *shift and a scale* — on an ideal geometric train the shifted copy cancels each repeat while leaving the first arrival. On real traces a primary can also contribute to the prediction. On a zero-offset trace, or a CMP trace at small offset, this works exactly as advertised.
 
 ![Figure: `figures/term01_lec06/term01_lec06_predictive_decon.png` — prediction gap and operator, from Term 1.](./figures/term01_lec06/term01_lec06_predictive_decon.png)
 
-*Figure 1: Term 1 recap — the prediction gap $\alpha$ and the prediction operator. Predictive decon removes what repeats with period $\alpha$ and leaves everything else alone.*
+*Figure 1: Term 1 recap — the prediction gap $\alpha$ and the prediction operator. The delayed predictor targets energy that repeats after $\alpha$ samples; correlated primary energy can also be affected.*
 
 ### 2.2 The flaw: the period depends on the ray angle
 
@@ -64,11 +64,11 @@ $$
 \qquad \sin\theta = p\,v_w .
 $$
 
-At far offsets the ray under a CMP gather is far from vertical: every order of the reverberation family follows its own hyperbola, and the *local* period stretches with offset. One constant gap cannot match a continuum of periods:
+That is the time along one ray at a **fixed angle**, not the interval between pulses on one recorded trace. At **fixed offset**, successive orders reach the same receiver at different angles. To find their spacing, read the two arrival times and subtract. At **fixed ray parameter** $p$, the intercept time is $\tau=t-px$: subtracting the horizontal contribution gives a round-trip intercept-time spacing $\Delta\tau=\Delta t_0\cos\theta$.
 
 ![Figure: `figures/term02_lec04/term02_lec04_period_vs_offset.png` — multiple period vs offset, and the tau-p repair.](./figures/term02_lec04/term02_lec04_period_vs_offset.png)
 
-*Figure 2: Left: one water round trip at four emergence angles. Middle: a CMP reverberation train — the local period grows from 133 ms at zero offset to ~170 ms at far offset (annotate the arrows). A single prediction gap is wrong everywhere except one offset. Right: in the tau-p domain each trace holds ONE angle per family, and the intercept-time period is the known analytic function $\Delta\tau(p) = \Delta t_0\sqrt{1-p^2v_w^2}$.*
+*Figure 2: Left: one water round trip at four emergence angles. Middle: a CMP reverberation train — the first two pulses are 133 ms apart at zero offset but only 57 ms apart at 1800 m. Later pairs on that same far trace have different spacings. A single prediction gap is wrong everywhere except one offset. Right: in the tau-p domain each trace holds ONE angle per family, and the intercept-time period is the known analytic function $\Delta\tau(p) = \Delta t_0\sqrt{1-p^2v_w^2}$.*
 
 ### 2.3 The repair: deconvolve in tau-p
 
@@ -90,7 +90,7 @@ Tau-p decon fixes the *offset* problem, but two assumptions survive:
 1. **The generator is locally flat (1D).** A dipping water bottom, or structure in any multiple-generating layer, means the "period" is not a single number even at fixed angle — it varies laterally along the propagation. The method cannot know the local dip from a $p$-trace alone.
 2. **All the Wiener assumptions** (stationarity, minimum phase, white reflectivity, additive noise) still apply — they are inherited from the filter design, not from the multiple physics.
 
-And one more structural limit: predictive deconvolution only ever exploits the *period* of one generating layer. It cannot predict a surface multiple whose two "legs" come from *different, distant* reflectors — a peg-leg with no short period at all. To predict those we must stop thinking in periods and start thinking in *compositions*. That is SRME.
+And one more structural limit: predictive deconvolution only ever exploits a repeating delay. It cannot identify an isolated peg-leg just from the fact that its two paths meet at the surface. To predict those we must stop thinking in periods and start thinking in *compositions*. That is SRME.
 
 ---
 
@@ -114,11 +114,11 @@ $$
 
 ![Figure: `figures/term02_lec04/term02_lec04_srme_1d_series.png` — the 1D SRME series.](./figures/term02_lec04/term02_lec04_srme_1d_series.png)
 
-*Figure 4: The series in action on a three-reflector model. Panel 2: the measured data contain primaries plus all the cross-terms (peg-legs at 1.45 s, second orders at 1.85 s, ...). Panel 3: the first removal term $x*x$ — computed from the data alone — is precisely the multiples of order 1+. Panel 4: partial sums converge to the truth (relative residual 56% $\to$ 29% $\to$ 10%). No velocity model anywhere.*
+*Figure 4: The series in action on a three-reflector model. Panel 2: the measured data contain primaries plus all the cross-terms (peg-legs at 1.45 s, second orders at 1.85 s, ...). Panel 3: adding $x*x$ cancels the first-order multiple, but the term also contains higher-order contributions with incorrect weights. It is a first correction, not the exact multiple field. Panel 4: partial sums converge to the truth (relative residual 56% $\to$ 29% $\to$ 10%). No velocity model anywhere.*
 
 ### 3.2 The feedback diagram and its two solutions
 
-The infinite family has a closed description. The measured response $x(t)$ is the multiple-free response $x_0(t)$ plus everything the surface mirror makes out of it — a **feedback system**: each loop through the surface convolves the current total response with $x_0$ once more:
+The infinite family has a closed description. The measured response $x(t)$ is the surface-multiple-free response $x_0(t)$ (internal multiples can remain) plus everything the surface mirror makes out of it — a **feedback system**: each loop through the surface convolves the current total response with $x_0$ once more:
 
 $$
 \boxed{\; x(t) \;=\; x_0(t) \;-\; x_0(t)*x(t) \;}
@@ -129,7 +129,7 @@ $$
 - **Implicit (iterative) removal:** rearrange to $x_0 = x + x_0 * x$ — the primaries are the data minus their own multiple prediction — and solve by fixed-point iteration, starting with $x_0^{(0)} = x$:
 
 $$
-p_0^{(i+1)} \;=\; p \;-\; a * p_0^{(i)} * p ;
+x_0^{(i+1)} \;=\; x + x_0^{(i)} * x ;
 $$
 
 - **Explicit (series) removal:** expand $x_0 = x + x*x + x*x*x + \dots$ (the Neumann series, like $\tfrac{1}{1+a} = 1 - a + a^2 - \dots$ but here with the signs already absorbed) — "multiple removal by auto-convolution and summation of the input".
@@ -142,14 +142,14 @@ Both are *fully data-driven*: the operator that predicts the multiples is the da
 
 ### 3.3 What the convolutions do to the wavelet
 
-So far $x_0$ was an impulse response. Real data carry a source wavelet $s(t)$: $p = x_0 * s$. Convolving data with data convolves *wavelets with wavelets*: the naive prediction $-p*p$ carries **two** wavelets — longer in time, squared (therefore narrower) in spectrum — while the actual multiple carries one:
+So far $x_0$ was an impulse response. Real data carry a source wavelet $s(t)$: $p=x*s$ is the recorded trace and $p_0=x_0*s$ is its surface-multiple-free counterpart. Convolving data with data convolves *wavelets with wavelets*: the naive prediction $-p*p$ carries **two** wavelets — longer in time, squared (therefore narrower) in spectrum — while the actual multiple carries one:
 
 $$
-p(t) \;=\; p_0(t) - a(t)*p(t)*p(t), \qquad
+p(t) \;=\; p_0(t) + a(t)*p_0(t)*p(t), \qquad
 a(t) \;=\; -\,[s(t)]^{-1} .
 $$
 
-The **surface operator** $a(t)$ — an inverse source signature — must pre-scale every convolution step so each predicted order ends up carrying exactly one wavelet:
+Start with $p_0^{(0)}=p$. Then $a*p*p$ is the first multiple estimate; the next estimate uses $a*p_0^{(1)}*p$, with one leg updated from the cleaned data. The **surface operator** $a(t)$ — an inverse source signature — must pre-scale every convolution step so each predicted order ends up carrying exactly one wavelet:
 
 ![Figure: `figures/term02_lec04/term02_lec04_srme_wavelet.png` — wavelet bookkeeping in SRME.](./figures/term02_lec04/term02_lec04_srme_wavelet.png)
 
@@ -172,7 +172,7 @@ M(x_r, x_s; f) \;=\; A(f) \int P(x_r, x_k; f)\; P(x_k, x_s; f)\; dx_k
 \;}
 $$
 
-Per frequency slice this is a **matrix multiplication**: $\mathbf{M}(f) = A(f)\,\mathbf{P}(f)\,\mathbf{P}(f)$ — the data matrix times itself. The integrand as a function of $x_k$ is the **multiple contribution gather (MCG)**; its apex sits exactly at the true surface reflection point of each multiple event.
+This is the first prediction, with measured data on both legs. Per frequency slice it is a **matrix multiplication**: $\mathbf{M}(f) = A(f)\,\mathbf{P}(f)\,\mathbf{P}(f)$ — the data matrix times itself. The integrand as a function of $x_k$ is the **multiple contribution gather (MCG)**; its apex sits exactly at the true surface reflection point of each multiple event.
 
 ![Figure: `figures/term02_lec04/term02_lec04_srme_2d_drp.png` — the 2D SRME construction.](./figures/term02_lec04/term02_lec04_srme_2d_drp.png)
 
@@ -226,30 +226,50 @@ with $\mathbf{R}_{mm}$ the autocorrelation matrix of the model (Toeplitz, solved
 
 ![Figure: `figures/term02_lec04/term02_lec04_adaptive_subtraction.png` — adaptive subtraction workflow and worked example.](./figures/term02_lec04/term02_lec04_adaptive_subtraction.png)
 
-*Figure 11: Left: the workflow — data and multiple model enter, matching filters are estimated in local space-time windows (autocorrelation and cross-correlation per window, Wiener solve), the adapted model is subtracted. Right: a worked example — the model has the wrong amplitude ($\times$1.4), a 6 ms delay and a different wavelet. Direct subtraction damages the primary by 133%; the 11-sample matching filter absorbs amplitude + phase + wavelet error and the primary survives (4% damage).*
+*Figure 11: Left: fit a short Wiener filter to the data and model in each local window. Apply it only to the model, then subtract the matched model from the original data. Right: in this synthetic trace, the predicted multiple is 40% too strong, 6 ms late, and has a different wavelet. Direct subtraction leaves a strong residual at the multiple arrival. An 11-tap matching filter reduces the relative RMS error against the true primary from 108% to about 3%. The events are separated here; when they overlap, the fit can also remove primary energy (Section 4.3).*
 
 ### 4.2 The parameters — and how they interact
 
 Adaptive subtraction is parameter-rich, and the parameters are not independent:
 
-- **Filter length.** Long enough to absorb the wavelet error (rule of thumb: the wavelet's length); every sample beyond that is freedom for the filter to fit *signal* instead of noise. With a perfect model, even a long filter is harmless; with an imperfect one, a long filter starts *shaping the model into the data* — primaries included.
+- **Filter length.** Use enough taps to correct the wavelet mismatch. Too few can leave residual multiples; too many can let the filter match primaries as well, even if the initial prediction is good. Check the removed trace before increasing the length (Figure 13).
 - **Window size (time and space).** Small windows adapt to local errors but each filter is estimated from little data — unstable, and worse: inside a small window the filter can chase primaries too. Large windows are stable and safe but cannot follow lateral variations (directivity, amplitude trends). The filter must also be short relative to the window.
 - **Two-stage strategy** (standard): first *large* windows to estimate one global inverse-wavelet filter (naturally done in common-offset gathers — one filter per offset); then *small* windows for local amplitude/directivity corrections (naturally in shot domain).
 - **Iteration**: model $\to$ subtract $\to$ re-predict from the cleaner data $\to$ subtract (the iterative SRME loop of Figure 5).
 
 ### 4.3 L1 vs L2 — the norm is a physical statement
 
-The least-squares filter minimizes output *energy*. That is correct **if the output contains only signal uncorrelated with the model** — then the best fit of the model is the true multiple. But where a *primary overlaps the multiple*, the L2 filter faces a conflict: reducing the residual there means removing primary energy too (the output is "supposed" to be small). The filter compromises — and both suffers: residual multiple leakage *and* primary damage.
+The L2 filter minimizes output *energy*. If the filter can reproduce the true multiple and the primaries are uncorrelated with the shifted copies of the model, the fit recovers the multiple. But at an overlap, the fit can reduce the residual by absorbing part of the primary. This biases the filter, so it can also leave residuals at other multiple arrivals in the same window.
 
-The L1 norm, $\sum |e[n]|$ instead of $\sum e[n]^2$, penalizes large residuals *less*: the samples where a primary interferes are treated as **outliers** to tolerate, not errors to eliminate. The filter is then driven by the clean multiple-only samples, and the primary survives the overlap. The cost: the problem becomes non-linear — solved by **iteratively re-weighted least squares** (IRLS: re-solve with weights $1/(|e|+\delta)$, exactly the same machinery as the high-resolution Radon of Session 1 — the pattern "L2 + sparsity/robustness weights" strikes again).
+In L1, doubling a residual doubles its penalty ($\sum |e[n]|$); in L2, it quadruples it ($\sum e[n]^2$). An interfering primary can therefore have less influence on the L1 fit, provided enough samples constrain the multiple independently. If primary and multiple coincide throughout the window, changing the norm alone cannot separate them. The L1 fit cannot be computed with one set of Wiener normal equations. Here we approximate it by **iteratively reweighted least squares** (IRLS): solve another least-squares problem with smaller weights on samples with large residuals. This is the same reweighting idea as in high-resolution Radon, but here the weights act on data residuals, not Radon coefficients.
 
-![Figure: `figures/term02_lec04/term02_lec04_l1_vs_l2.png` — L2 vs L1 subtraction and the filter-length trap.](./figures/term02_lec04/term02_lec04_l1_vs_l2.png)
+```{=latex}
+\noindent\begin{minipage}{\linewidth}
+```
 
-*Figure 12: Top: a primary overlapping a multiple, model nearly right. The L2 filter (one window, long filter) eats 27% of the primary — its compromise at the overlap; the L1 filter keeps it (1% damage). Bottom: the filter-length trap from the original deck: with a good model, short and long filters both behave; with a bad model (wrong kinematics), a short filter leaves residuals while a long filter shapes the bad model into the data and removes primaries. Filter length is a statement about how much you trust your model.*
+![L1 and L2 with identical matching-filter support.](./figures/term02_lec04/term02_lec04_l1_vs_l2.png)\
+*Figure 12: The first multiple overlaps the primary; the second is isolated. Both predictions are 25% too strong and 4 ms late. Both fits use the same three lags (−4, 0, +4 ms) and the same window. In this noise-free example, L2 distorts the primary and leaves a residual at the isolated multiple; L1 nearly recovers the true primary. Relative RMS error against the known primary is 57% for L2 and less than 1% for L1. This error measures the difference from the desired output, not the percentage of primary removed.*
+
+```{=latex}
+\end{minipage}
+```
+
+### 4.4 Quality control: inspect what you remove
+
+```{=latex}
+\noindent\begin{minipage}{\linewidth}
+```
+
+![Short and long matching filters on the same prediction.](./figures/term02_lec04/term02_lec04_filter_length.png)\
+*Figure 13: Both filters use the same data, prediction and damped least-squares fit. The prediction is 4 ms late and too strong. The 3-tap filter can correct that mismatch. The 29-tap filter can also shift the 644 ms prediction back by 52 ms to fit the primary at 592 ms. The primary then appears in the removed trace (top right) and nearly disappears from the output (bottom right). A quieter output is not necessarily a better one.*
+
+```{=latex}
+\end{minipage}
+```
 
 ![Figure: `figures/term02_lec04/term02_lec04_real_adaptive_subtraction.png` — field data: adaptive subtraction.](./figures/term02_lec04/term02_lec04_real_adaptive_subtraction.png)
 
-*Figure 13: Field-data adaptive subtraction (from the original deck): data, multiple model, and the adaptively subtracted output. The same engine closes the loop of every model-and-subtract method in this course — SRME here, surface-wave removal in Term 3.*
+*Figure 14: Field-data adaptive subtraction (from the original deck): data, multiple model, and the adaptively subtracted output. On field gathers, inspect input minus output, not just the unadapted prediction. Follow one crossing primary. If its continuation appears in the removed trace, would you shorten the matching filter or estimate it over a larger window? Why?*
 
 **Toolbox summary** (Verschuur's closing table):
 
@@ -265,11 +285,11 @@ The L1 norm, $\sum |e[n]|$ instead of $\sum e[n]^2$, penalizes large residuals *
 
 ## 5. The shallow-water chain: everything together
 
-Very shallow water (30–80 m) is the hardest demultiple environment: the water period (40–110 ms) is *shorter than the wavelet* — reverberation fog that no event-based method can see — while deeper surface multiples are ordinary long-period events. No single tool from these two lectures can do both jobs:
+Very shallow water (30–80 m) is the hardest demultiple environment: the water period (40–110 ms) can be comparable to the wavelet duration, so adjacent events can interfere — while deeper surface multiples are ordinary long-period events. No single tool from these two lectures can do both jobs:
 
-![Figure: `figures/term02_lec04/term02_lec04_shallow_water_strategy.png` — the shallow-water demultiple chain.](./figures/term02_lec04/term02_lec04_shallow_water_strategy.png)
+![Two demultiple stages on a zero-offset synthetic, with the field workflow below.](./figures/term02_lec04/term02_lec04_shallow_water_strategy.png)
 
-*Figure 14: A shallow-water synthetic (h = 50 m) walked through the chain. Stage 0: primaries + short-period fog + one long-period surface multiple. Stage 1: tau-p predictive decon collapses the fog (multiple content 87% $\to$ 47%) but the long-period event survives — it has no short period. Stage 2: SRME-style prediction (with the water-bottom primary muted, per the standard recipe) + windowed adaptive subtraction removes it ($\to$ 39%; the rest is short-period residue around the strong primaries). Bottom: the production chain (after EET 06): swell-noise/bad traces $\to$ wavelet decon + deghosting $\to$ FK filtering of post-critical water-bottom events $\to$ predictive decon (water layer) $\to$ shot interpolation + near-offset reconstruction $\to$ SRME $\to$ Radon for residuals.*
+The dashed blue trace shows the known primaries at the same amplitude scale in all three panels. Predictive deconvolution with a 68 ms gap reduces the early water reverberations (blue band), but the deep multiple at 2.05 s remains. It arrives at twice the 1.024 s travel time of the first deep primary. A 1D SRME prediction, made after muting the early seabed arrivals in the prediction input, is matched and subtracted only in the orange window. This leaves the earlier arrivals unchanged in the subtraction step, and some residual reverberation remains. The percentages are RMS error divided by the RMS of the known primaries; they count both residual multiples and any changes to primaries. The lower strip shows the field workflow (after EET 06). Only the two blue boxes are illustrated by the zero-offset synthetic; field processing uses $\tau$–$p$ gathers and multi-trace SRME.
 
 Note what the chain teaches: the tools of Session 1 and Session 2 are not competitors but **stages** — each handles the family of multiples whose physics it exploits, and hands a cleaner dataset to the next.
 
@@ -281,7 +301,7 @@ Note what the chain teaches: the tools of Session 1 and Session 2 are not compet
 |---|---|---|
 | Physics | moveout / dip difference | periodicity; primaries compose multiples |
 | Velocity model needed | yes (NMO) | no |
-| Near offsets | weakest there — muted | essential *input* (SRME) / handled (tau-p decon) |
+| Near offsets | weakest there; muting is optional | essential *input* (SRME) / handled (tau-p decon) |
 | Wavelet knowledge | irrelevant | surface operator + adaptive subtraction |
 | Data requirements | modest | SRME: complete, dense, regular |
 | Typical failures | inversions, non-hyperbolicity, AVO damage | structural generators (tau-p decon), land data + gaps (SRME), model-trust issues (subtraction) |
@@ -295,18 +315,18 @@ There is no silver bullet: internal multiples need their own machinery (beyond t
 ## Summary
 
 - **Prediction beats discrimination where physics is adverse**: near offsets, velocity inversions, complex structure. The price: prediction needs either a period (decon) or the whole dataset (SRME).
-- **Predictive decon** removes periodic trains with gap $\alpha$ = layer period; the period varies with angle ($\Delta t(\theta) = \Delta t_0/\cos\theta$), so at offset it fails — unless the data are first organized by angle: **tau-p decon**, gap $= \Delta t_0\sqrt{1-p^2v_w^2}$ per trace, p-mute, inverse. Remaining limits: locally flat generator, Wiener assumptions.
+- **Predictive decon** removes periodic trains with gap $\alpha$ = layer period; successive orders need not be equally spaced on a fixed-offset trace. For a flat layer, organize the data by angle: **tau-p decon**, gap $= \Delta t_0\sqrt{1-p^2v_w^2}$ per trace, p-mute, inverse. Remaining limits: locally flat generator, Wiener assumptions.
 - **SRME**: every surface multiple is primaries glued at the surface — times add, amplitudes multiply $\to$ convolution. Feedback relation $x = x_0 - x_0*x$; iterative removal $p_0^{(i+1)} = p - a*p_0^{(i)}*p$; 2D prediction per frequency: $M(x_r,x_s) = A\int P(x_r,x_k)P(x_k,x_s)\,dx_k$ — matrix multiplication, MCG apexes mark the true reflection points. No subsurface model.
 - **SRME's bill**: near offsets (Radon reconstruction), regular dense sampling (interpolation/5D), wavelet/directivity (surface operator $a = -1/s$ + adaptive subtraction), land preprocessing, internal multiples out of scope.
-- **Adaptive subtraction**: Wiener matching filter in local windows ($\mathbf{R}_{mm}\mathbf{a} = \mathbf{r}_{dm}$); parameters interact — filter length = model trust, window size = adaptivity vs stability, two-stage (global wavelet in common offset, local in shot). **L1 vs L2**: L2 assumes minimum-energy output (fails at interference, ~27% primary damage in our example); L1 treats interference samples as outliers (1% damage), via IRLS — the same re-weighting as high-resolution Radon.
+- **Adaptive subtraction**: Wiener matching filter in local windows ($\mathbf{R}_{mm}\mathbf{a} = \mathbf{r}_{dm}$); parameters interact — filter length = model trust, window size = adaptivity vs stability, two-stage (global wavelet in common offset, local in shot). **L1 vs L2**: L1 can reduce the influence of isolated interference (57% vs <1% relative RMS error for L2 vs L1 in Figure 12), using the same reweighting idea as high-resolution Radon. Check what the filter removes, not just what it leaves.
 - **The chain**: shallow water = decon (fog) + SRME (long-period) + Radon (residuals); "a processor needs a toolbox approach."
 
 ## Comprehension questions
 
-1. Water depth 75 m, $v_w = 1500$ m/s, 40 Hz minimum-phase wavelet. (a) Compute the vertical period. (b) At what offset does a CMP ray under the seabed reach 30° emergence, and what is the reverberation period there? (c) Which method would you choose, and what gap?
-2. Explain, in one paragraph each, why (a) SRME needs near offsets while (b) Radon demultiple mutes them. What does each fact follow from?
+1. Water depth 75 m, $v_w = 1500$ m/s, 40 Hz minimum-phase wavelet. (a) Compute the vertical period. (b) For a seabed primary at 30° from vertical, calculate the offset and the time along that ray. Why is that time not the gap to the next arrival on the same trace? (c) What gap (in ms) would you use on the corresponding $p$-trace?
+2. Explain, in one paragraph each, why (a) SRME needs near offsets while (b) Radon demultiple struggles to separate events there. What does each fact follow from?
 3. The SRME prediction of a first-order multiple over-predicts amplitudes by a factor 2 and is 5 ms late. Direct subtraction fails. Describe exactly what the adaptive matching filter does, which parameters you would pick, and what could go wrong if the filter is too long.
-4. Why does the L2 adaptive filter damage primaries exactly where primaries and multiples interfere, and why does the L1 norm fix this? Name the iterative scheme and the other lecture where you have already met it.
+4. Why does the L2 adaptive filter damage primaries exactly where primaries and multiples interfere, and when can the L1 norm help, and when is neither norm sufficient? Name the iterative scheme and the other lecture where you have already met it.
 5. Your marine dataset has a 200 m near-offset gap over 60 m of water. Sketch the demultiple chain you would run and which tool removes which multiple family at each stage.
 
 ## References and further reading

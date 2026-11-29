@@ -235,7 +235,7 @@ This wiki is a persistent, compounding knowledge base for the undergraduate seis
 | [Term 3 Lecture 5 — Broadband Deconvolution](lecture_ready/term03_lec05_broadband_deconvolution.md) | term03_lec05 | draft |
 | [Term 3 Lecture 7 — Introduction to Full-Waveform Inversion](lecture_ready/term03_lec07_introduction_to_fwi.md) | term03_lec07 | draft |
 | [Term 2 Lecture 3 — Multiple Attenuation I (Kinematic Methods)](lecture_ready/term02_lec03_multiple_attenuation_kinematics.md) | term02_lec03 | lecture-ready |
-| [Term 2 Lecture 4 — Multiple Attenuation II (Prediction Methods)](lecture_ready/term02_lec04_multiple_attenuation_prediction.md) | term02_lec04 | lecture-ready |
+| [Term 2 Lecture 4 — Multiple Attenuation II (Prediction Methods)](lecture_ready/term02_lec04_multiple_attenuation_prediction.md) | term02_lec04 | lecture-ready; separate norm and filter-length figures |
 
 ---
 

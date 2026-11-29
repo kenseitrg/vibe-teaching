@@ -12,7 +12,7 @@ Of all the noise types in seismic processing, multiples are the most dangerous. 
 Multiples deserve (and get) a full pair of lectures. This first one builds the mental model:
 
 1. **What multiples are** and why they fool imaging and interpretation.
-2. **The two fingerprints** every multiple leaves: *periodicity* and *excess moveout*. Every demultiple method in existence exploits one of them (Verschuur's taxonomy).
+2. **Two common clues:** a repeating delay and a moveout difference. Neither is guaranteed; a multiple can also be predicted from the reflection paths that compose it.
 3. **Classification**: surface-related vs. internal; short-period vs. long-period — and why the classification decides the treatment.
 4. **Move-out discrimination**: the whole family of kinematic filters, from NMO-plus-stack, through FK, to the least-squares and high-resolution parabolic Radon transforms — workhorse of production demultiple.
 5. **Where kinematic methods break**: near offsets, velocity inversions, non-hyperbolic moveout, AVO. These limitations are not footnotes; they are the reason Session 2 (predictive deconvolution, SRME, adaptive subtraction) exists.
@@ -29,9 +29,9 @@ A **primary** reflection has exactly one upward reflection in the subsurface: so
 
 That is the entire definition, and everything in these two lectures follows from it:
 
-- the extra reflection happens at a *shallow, strong* boundary → the multiple's amplitude can rival a primary's;
-- the extra path segments are traveled in *shallow, slow* layers → the multiple's kinematics differ from a primary's at the same arrival time;
-- the extra path repeats the same layers → arrivals come in *periodic families*.
+- a *strong* reflecting boundary can give a multiple an amplitude comparable to a primary's;
+- an extra lap in *slow* layers can give a multiple different moveout from a primary at the same arrival time;
+- repeated laps between the same boundaries can produce a *periodic family*.
 
 ![Figure: `figures/term02_lec03/term02_lec03_multiple_raypaths.png` — raypath anatomy of primaries and multiples.](./figures/term02_lec03/term02_lec03_multiple_raypaths.png)
 
@@ -71,7 +71,7 @@ Demultiple is a *prestack* problem: once stacked or migrated, primaries and mult
 
 ## 2. The two fingerprints
 
-Every multiple removal method exploits one of exactly two properties. This taxonomy (due to Verschuur) organizes everything — including next lecture's methods.
+Look for two clues in the data: repeated arrivals on a trace and differential moveout across a gather. A single peg-leg need not belong to a periodic train; a multiple can also have nearly the same moveout as a primary.
 
 ### 2.1 Fingerprint 1: periodicity
 
@@ -92,17 +92,17 @@ The deeper observation — which becomes SRME next lecture — is that a multipl
 
 ### 2.2 Fingerprint 2: excess moveout
 
-Why should a multiple move out *more* than a primary arriving at the same zero-offset time? Because of compaction: velocity generally increases with depth. A primary reaching time $t$ has traveled to the depth where rocks are fast. A surface multiple reaching the same time $t$ spent its entire life bouncing in the *shallow, slow* part of the section — the only place where there was time to bounce.
+Why should a multiple move out *more* than a primary arriving at the same zero-offset time? Because of compaction: velocity generally increases with depth. A primary reaching time $t$ has traveled to the depth where rocks are fast. A multiple at the same time can have spent a greater fraction of its path in *shallow, slow* layers. Its effective NMO velocity can therefore be lower, even when one leg reaches a deeper reflector.
 
 $$
-\text{shallow generator} \;\Longrightarrow\; \text{low average velocity} \;\Longrightarrow\; \text{large } \Delta t_\text{nmo}(x) \;\Longrightarrow\; \text{steep dip, low stacking velocity}.
+\text{shallow generator} \;\Longrightarrow\; \text{lower NMO velocity} \;\Longrightarrow\; \text{large } \Delta t_\text{nmo}(x) \;\Longrightarrow\; \text{steep dip, low stacking velocity}.
 $$
 
-And each extra order adds another lap in the slow layers — the moveout grows order by order:
+Compare events at the **same zero-offset time**, not successive orders. In a flat, constant-velocity water layer each order travels at the same water velocity. At fixed offset the later orders actually have less moveout relative to their own zero-offset times.
 
 ![Figure: `figures/term02_lec03/term02_lec03_multiple_moveout.png` — moveout fingerprint in a CMP gather.](./figures/term02_lec03/term02_lec03_multiple_moveout.png)
 
-*Figure 6: The moveout fingerprint. Left: a CMP gather with two primaries and the water-bottom multiple family (synthetic but realistic velocities). Multiples are delayed progressively at far offset — each order steeper than the last. Right: differential moveout relative to the deep primary. At far offsets the separation reaches 150–250 ms — several wavelet lengths. At zero offset, by construction, it is zero: keep that thought for Section 4.5.*
+*Figure 6: The moveout fingerprint. In 300 m of water at 1500 m/s the seabed arrives at 0.4 s and its first multiple at 0.8 s. A deeper primary also arrives at 0.8 s but has a stacking velocity of 2300 m/s. Left: the events coincide at zero offset; the slower one bends down more. Right: NMO flattens the primary, not the multiple. Where would a moveout filter struggle?*
 
 ### 2.3 Secondary behaviors
 
@@ -182,7 +182,7 @@ m(q, f) \;=\; \sum_{j} d(x_j, f)\, e^{\,i 2\pi f q x_j^2}
 \mathbf{m} = \mathbf{L}^{\mathsf H}\, \mathbf{d},
 $$
 
-where $\mathbf{L}[q, x] = e^{\,i2\pi f q x^2}$ is a small complex matrix — one row per curvature, one column per offset. At 40 Hz with 61 offsets and 69 curvatures, $\mathbf{L}$ is 69$\times$61: tiny.
+Here $\mathbf{L}[x,q] = e^{-i2\pi f q x^2}$ is the synthesis operator: each curvature contributes a delayed event to each offset. With 61 offsets and 69 curvatures, $\mathbf{L}$ is $61\times69$: $\mathbf L\mathbf m$ predicts 61 data values, while $\mathbf L^{\mathsf H}\mathbf d$ stacks them into 69 curvature bins.
 
 **The catch: the adjoint is not an inverse.** Stack along parabolas, and each event smears along the $q$ axis (a parabola at an off-grid curvature is approximated by a band of grid parabolas); transform back with the reverse stack, and the reconstruction does not match the input. Requirement 2 fails. The fix — and the single most useful idea of this section — is to *redefine the forward transform as the least-squares inverse of the reverse one*:
 
@@ -190,11 +190,11 @@ $$
 \boxed{\;\mathbf{m}_\text{ls} \;=\; \left(\mathbf{L}^{\mathsf H}\mathbf{L} + \lambda^2 \mathbf{I}\right)^{-1} \mathbf{L}^{\mathsf H}\, \mathbf{d}\;}
 $$
 
-(the stabilization $\lambda^2 \mathbf{I}$ — or equivalently truncation of small eigenvalues — tames the near-singular directions where parabolas of different $q$ are indistinguishable). Now the round trip reconstructs the input, and the panel *focuses*:
+(the stabilization $\lambda^2 \mathbf{I}$ — or equivalently truncation of small eigenvalues — tames the near-singular directions where parabolas of different $q$ are indistinguishable). A small reconstruction error tests the fit. It does **not** tell us whether a mute can separate primaries and multiples; inspect the panel and the removed energy as well:
 
 ![Figure: `figures/term02_lec03/term02_lec03_parabolic_radon_ls.png` — adjoint vs least-squares parabolic Radon.](./figures/term02_lec03/term02_lec03_parabolic_radon_ls.png)
 
-*Figure 7: Adjoint vs LS. Top: the adjoint panel smears each event across many curvatures, and its reconstruction misses 100%+ of the data energy — the pair (stack, reverse stack) is not an inverse pair. Bottom: the LS panel focuses each event into a compact blob around its true residual moveout, and the reconstruction residual is a few percent. Both panels describe the same data; only the bottom one is a faithful representation.*
+*Figure 7: Adjoint vs damped least squares. Read down each column: the Radon panel, then the input minus its reconstruction. Even after fitting one gain to the entire adjoint model, the residual is 56.6% of the input RMS; with least squares it is 0.3%. The LS panel concentrates the events into a narrower range of curvatures, but they still have tails. The orange line marks an example mute boundary; no mute is applied. Display contrast is shared within each domain.*
 
 This is the same "adjoint $\neq$ inverse" lesson as the rho filter in Term 2 Lec 02 — but solved by explicit matrix inversion rather than a spectral ramp, because here the operator is small enough to invert per frequency.
 
@@ -209,13 +209,13 @@ The production recipe (Hampson, 1986):
 
 ![Figure: `figures/term02_lec03/term02_lec03_radon_demultiple.png` — the Hampson (1986) demultiple workflow.](./figures/term02_lec03/term02_lec03_radon_demultiple.png)
 
-*Figure 8: The workflow, end to end, on our synthetic gather: input → NMO at 2300 m/s → LS parabolic Radon panel with the mute (|residual| > 50 ms zeroed; red) → inverse transform and NMO back. Far offsets are cleaned almost perfectly; near offsets are not — see Section 4.5.*
+*Figure 8: NMO at 2300 m/s leaves the primaries flat or slightly overcorrected and the multiples undercorrected. The orange band marks a gradual mute from +35 to +65 ms of residual moveout at 2 km offset. Inverse Radon and inverse NMO map the retained energy back to the original gather coordinates. Compare the output with the input-minus-output panel at the same gain: most multiple energy is removed, but some leaks through, especially at near offsets (Section 4.5).*
 
 ![Figure: `figures/term02_lec03/term02_lec03_real_radon_input.png` — North Sea CMP gathers before Radon demultiple.](./figures/term02_lec03/term02_lec03_real_radon_input.png)
 
 ![Figure: `figures/term02_lec03/term02_lec03_real_radon_output.png` — North Sea CMP gathers after Radon demultiple.](./figures/term02_lec03/term02_lec03_real_radon_output.png)
 
-*Figure 9: The same workflow on field data (North Sea, courtesy Equinor; from the original deck). Input CMP gathers with a strong multiple family; after parabolic Radon demultiple the primaries stand out. Production reality: dozens of gathers per second of section, per line, per survey.*
+*Figure 9: The same workflow on field data (North Sea, courtesy Equinor; from the original deck). Input CMP gathers with a strong multiple family; after parabolic Radon demultiple the primaries stand out. QC: follow one primary through a crossing in the input and output. Display input minus output at the same gain (as in the synthetic workflow). If that primary continues into the removed energy, which edge of the curvature mute would you move?*
 
 **From LS to high-resolution.** The LS panel still smears each event *along the q axis* — the event is a wavelet (not a delta) in time and, worse, the parabola family is nearly linearly dependent, so the LS solution compromises. When primaries and multiples are close in curvature, the smeared tails overlap, and the mute leaks multiples into the output (and clips primary tails).
 
@@ -223,9 +223,9 @@ The **high-resolution Radon transform** fixes this by changing what we ask for. 
 
 $$
 \boxed{\;
-J(\mathbf{m}) \;=\; \underbrace{\left\|\mathbf{d} - \mathbf{L}^{\mathsf T}\mathbf{m}\right\|_2^2}_{\text{fit the data}}
+J(\mathbf{m}) \;=\; \underbrace{\left\|\mathbf{d} - \mathbf{L}\mathbf{m}\right\|_2^2}_{\text{fit the data}}
 \;+\;
-\lambda \sum_{\tau,\,q} \ln\!\left(1 + \frac{m_{\tau,q}^2}{\sigma^2}\right)
+\lambda \sum_q \ln\!\left(1 + \frac{|m(q,f)|^2}{\sigma^2}\right)
 \;\rightarrow\; \min_{\mathbf{m}}
 \;}
 $$
@@ -234,15 +234,15 @@ The Cauchy term penalizes *many* coefficients more than a few *large* ones: exac
 
 ![Figure: `figures/term02_lec03/term02_lec03_highres_radon.png` — high-resolution parabolic Radon.](./figures/term02_lec03/term02_lec03_highres_radon.png)
 
-*Figure 10: High-resolution Radon. Top: the iteration — starting from the smeared LS panel (iteration 0), each re-weighted solve concentrates energy; by iteration ~8–12 the panel is a set of compact blobs. The data fit barely changes (a few percent): we gave up almost nothing in fidelity and gained a lot in separability. Bottom: demultiple by the same mute in both panels — the LS mute leaks (residual multiple in the output), the HR mute separates cleanly. The last panel shows the difference of the two outputs at its own amplitude scale: the leaked residue that sparseness removed.*
+*Figure 10: High-resolution Radon on a noise-free synthetic CMP gather after NMO (bottom left). Read down each column: damped LS, then high-resolution iterations 4 and 12. The top row shows each $\tau$–$q$ panel, with curvature plotted as far-offset moveout $q x_\text{max}^2$. The bottom row shows the corresponding offset gather reconstructed from between the orange lines. Follow $M_1$ near 0.9 s: the LS panel leaks some of its energy into the keep zone. As the panel focuses, the residual in the blue window drops from 25% to 15% to 4% of the input $M_1$ RMS. The mute and the display gain are the same for all three outputs.*
 
 A bonus of the sparse panel: events that *alias* (steep events on coarse offset sampling) also focus instead of smearing, so high-resolution Radon is more forgiving of sampling than its LS parent.
 
 ### 4.5 The four limitations
 
-Move-out discrimination is cheap, robust, 3D-capable — and bounded by its assumptions. Four failures matter in practice (Figure 11):
+Move-out discrimination is cheap, robust, 3D-capable — and bounded by its assumptions. Four failures matter in practice; Figure 11 illustrates three of them:
 
-**(1) Near offsets.** The discrimination signal — differential moveout — is *quadratic* in offset: it vanishes at $x \to 0$. Below roughly 500 m offset the difference between a multiple and a primary is smaller than the wavelet can express. No transform, however clever, separates identical things. Production answer: a hard mute of the near-offset strip after Radon demultiple — which throws away data, leaves a near-offset gap, and creates its own imaging problems.
+**(1) Near offsets.** The discrimination signal — differential moveout — is *quadratic* in offset: it vanishes at $x \to 0$. Compare the time separation with the wavelet duration over the usable aperture. The unresolved offset range depends on both events and the bandwidth; 500 m is not a general cutoff. Muting contaminated near offsets sacrifices information needed for imaging and AVO. Alternatives include keeping them with a documented residual or testing a prediction-based method.
 
 **(2) Velocity inversions.** The whole method rests on "velocity increases with depth". Where it does not — fast carbonate or permafrost over slower sediments, salt flanks — the velocity ordering of primaries and multiples collapses. Internal multiples of the inversion zone are the worst: they can move out *almost exactly like primaries* and leak through every kinematic filter.
 
@@ -252,7 +252,7 @@ Move-out discrimination is cheap, robust, 3D-capable — and bounded by its assu
 
 ![Figure: `figures/term02_lec03/term02_lec03_kinematic_limits.png` — limitations of kinematic demultiple.](./figures/term02_lec03/term02_lec03_kinematic_limits.png)
 
-*Figure 11: The four limitations. (a) Differential moveout dies quadratically at near offsets — below ~500 m the events are indistinguishable; (b) a velocity-inversion model: after NMO at primary velocities, the surface multiple is strongly curved (easy) but the internal multiple of the slow layer is nearly flat (leaks through); (c) in the Radon panel a constant-amplitude event focuses, an AVO-carrying event smears along q.*
+*Figure 11: Three limits of moveout-based separation. (a) At near offsets the primary and multiple arrive too close together to resolve; the shaded band marks an example 15 ms threshold. (b) The same synthetic gather before and after NMO at primary velocities. The primaries flatten. The internal multiple stays close to the primary at 1.6 s, while the surface multiple bends away from the primary at 2.0 s. (c) With the same input moveout and display gain, an event whose amplitude decreases with offset spreads farther along the Radon curvature axis.*
 
 ### 4.6 Scorecard
 
@@ -260,27 +260,27 @@ Move-out discrimination is cheap, robust, 3D-capable — and bounded by its assu
 |---|---|
 | **Physics needed** | a velocity model good enough for NMO — and that is all |
 | **Strengths** | cheap; robust; 2D and 3D; excellent at far offsets; no assumptions about the multiple generator |
-| **Weaknesses** | needs a moveout *difference* (fails: near offsets, velocity inversions); assumes hyperbolic/parabolic events (fails: complex overburden); distorts AVO; removal leaves a muted near-offset gap |
+| **Weaknesses** | needs a moveout *difference* (fails: near offsets, velocity inversions); assumes hyperbolic/parabolic events (fails: complex overburden); distorts AVO; a near-offset mute sacrifices coverage |
 
-The scorecard's last line is the setup for Session 2: what if, instead of *filtering multiples by how they move*, we *predict them from periodicity* — no velocity model, no moveout assumptions, near offsets welcome?
+The scorecard's last line is the setup for Session 2: what if, instead of *filtering multiples by how they move*, we *predict them from repeated delays or from their component paths* — no velocity model, no moveout assumptions, near offsets welcome?
 
 ---
 
 ## Summary
 
 - A **multiple** = reflection with $\geq 1$ extra *downward* reflection (free surface → surface-related; intrabed → internal). It carries the same wavelet as a primary — the most convincing noise in seismic data; it stacks, migrates and interprets as false structure.
-- Two **fingerprints**: **periodicity** (water-layer round trips: $\Delta t_w = 2h_w/v_w$; times add, amplitudes multiply → a multiple is built from primaries) and **excess moveout** (multiples live in slow shallow layers → lower stacking velocity, steeper dip, growing with order).
+- Two **fingerprints**: **periodicity** (water-layer round trips: $\Delta t_w = 2h_w/v_w$; times add, amplitudes multiply → a multiple is built from primaries) and **excess moveout** (multiples live in slow shallow layers → lower stacking velocity, often more moveout than a primary at the same time).
 - **Classification**: surface-related vs. internal (where is the downward reflection); long- vs. short-period (separation vs. wavelet length). Treatment follows the cell: long-period → Radon/SRME; short-period → deconvolution.
 - **Kinematic demultiple recipe**: transform to a domain where curvature is an axis, separate, transform back. Requirements: separability + reversibility.
-- **Parabolic Radon**: after NMO, residual moveout $\approx$ $q x^2$; per-frequency operator $\mathbf{L}[q,x] = e^{i2\pi f q x^2}$; the adjoint smears — use the **LS inverse** $(\mathbf{L}^{\mathsf H}\mathbf{L}+\lambda^2\mathbf{I})^{-1}\mathbf{L}^{\mathsf H}$; mute large $q$; transform back (Hampson 1986).
-- **High-resolution Radon**: replace the L2 model norm with a sparseness (Cauchy/L1) norm, solved by iterative re-weighting; focused panels → no mute leakage, alias tolerance.
-- **Four limitations**: near offsets (no moveout difference — hard mute), velocity inversions (internal multiples move like primaries), non-hyperbolicity (no focus in any Radon domain), AVO (smearing + damage). Motivation for prediction methods: Session 2.
+- **Parabolic Radon**: after NMO, residual moveout $\approx$ $q x^2$; per-frequency operator $\mathbf{L}[x,q] = e^{-i2\pi f q x^2}$; the adjoint smears — use the **LS inverse** $(\mathbf{L}^{\mathsf H}\mathbf{L}+\lambda^2\mathbf{I})^{-1}\mathbf{L}^{\mathsf H}$; mute large $q$; transform back (Hampson 1986).
+- **High-resolution Radon**: replace the L2 model norm with a sparseness (Cauchy/L1) norm, solved by iterative re-weighting; better-focused panels can reduce mute leakage but cannot guarantee separation.
+- **Four limitations**: near offsets (little moveout difference), velocity inversions (internal multiples move like primaries), non-hyperbolicity (no focus in any Radon domain), AVO (smearing + damage). Motivation for prediction methods: Session 2.
 
 ## Comprehension questions
 
-1. Classify each event: (a) source → seabed → sea surface → seabed → receiver; (b) source → 1.2 km reflector → seabed (downward) → 1.8 km reflector → receiver; (c) a 55 Hz-period reverberation in a 25 m water layer. Surface-related or internal? Long- or short-period? Which treatment applies?
+1. Classify each event: (a) source → seabed → sea surface → seabed → receiver; (b) source → 1.2 km reflector → seabed (downward) → 1.8 km reflector → receiver; (c) a sea-surface/seabed reverberation in 25 m of water at 1500 m/s, recorded with a 60 ms wavelet. Classify the paths in (a) and (b); for (c), also compare the round-trip delay with the wavelet duration and suggest a treatment.
 2. Water depth 150 m, $v_w = 1500$ m/s. Compute the water-bottom multiple period. At what zero-offset time does the third-order water-bottom multiple appear if the seabed two-way time is that same period? Would you classify the family as long- or short-period with a 40 Hz dominant-frequency wavelet?
-3. Explain why a multiple generated at 0.5 s has more moveout than a primary arriving at 1.5 s, even though they both reach 2.5 s at zero offset. What geological circumstance breaks this argument?
+3. In Figure 6, both events arrive at 0.8 s at zero offset. Why does primary NMO flatten only one of them? What geological circumstance breaks this argument?
 4. Why does stacking along parabolas (the adjoint Radon) fail requirement 2 (reversibility), and what exactly does the least-squares inverse change about that? Why do we solve the LS system *per frequency slice* rather than once for the whole gather?
 5. Your Radon demultiple leaves residual multiples at near offsets and your interpreter needs AVO at 1.2–2.0 s. Which two limitations of Section 4.5 are you hitting, and what are your options (name at least one method from next lecture that addresses each)?
 

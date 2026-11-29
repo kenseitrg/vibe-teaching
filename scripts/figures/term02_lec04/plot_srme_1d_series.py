@@ -19,8 +19,8 @@ subject of the NEXT figure.
 
 Panel 1: the model's primary response x0 (three reflectors).
 Panel 2: the measured data x = x0 - x0*x0 + x0*x0*x0 (feedback loop).
-Panel 3: first removal term x*x — exactly the multiples of order >= 1,
-         expressed through the data themselves.
+Panel 3: first correction x*x — cancels first order when added to x,
+         but also changes higher-order amplitudes.
 Panel 4: convergence: partial sums of the series vs the true x0.
 """
 
@@ -79,7 +79,7 @@ fig, axes = plt.subplots(1, 4, figsize=(15.5, 7), sharey=True)
 panels = [
     (axes[0], show(x0), "1. Multiple-free response $x_0$\n('the truth')", "seagreen"),
     (axes[1], show(x), "2. Measured data $x$\n($x_0$ + surface multiples)", "k"),
-    (axes[2], show(t1), "3. First removal term\n$x * x$  (order-1+ multiples)", "crimson"),
+    (axes[2], show(t1), "3. First removal term\n$x * x$  (add to the data)", "crimson"),
     (axes[3], show(sum2 - x0), "4. Residual after two terms\n$(x + x{*}x + x{*}x{*}x) - x_0$", "royalblue"),
 ]
 for ax, tr, title, color in panels:
@@ -127,7 +127,7 @@ fig.suptitle("1D SRME series: multiple removal by self-convolution of the "
 fig.text(0.5, 0.015,
          "The removal identity $x_0 = x + x{*}x + x{*}x{*}x + \\dots$ uses "
          "ONLY the measured data — no velocity model, no moveout. Each term "
-         "adds one more order of multiples to the prediction (terms shown\n"
+         "corrects the next order but also affects higher orders (terms shown\n"
          "after convolution with one wavelet for display; the series itself "
          "operates on the impulse response — the wavelet problem is the next "
          "figure).",

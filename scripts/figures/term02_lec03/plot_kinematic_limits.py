@@ -1,201 +1,139 @@
-"""Figure: Three limitations of move-out demultiple methods.
-
-Panel (a) — near offsets: differential moveout between a multiple and a
-primary with the same t0 shrinks quadratically with offset. Below
-~500 m offset the difference is smaller than half a wavelet length:
-no filter can separate what does not differ. Practical consequence:
-hard mute of the near-offset band after Radon demultiple.
-
-Panel (b) — velocity inversion: a fast shallow layer over slower
-sediments. After NMO with the primary velocity function, the surface
-multiple is strongly undercorrected (190 ms at far offset — easy), but
-the INTERNAL multiple of the slow layer is only mildly undercorrected
-(~40 ms) — it moves out almost like a primary and leaks through any
-move-out filter.
-
-Panel (c) — AVO smearing: in the LS parabolic Radon panel a
-constant-amplitude event focuses into a compact blob, but the same
-event with AVO (amplitude decaying with offset) smears along the
-curvature axis, because a variable-amplitude parabola is a SUM of
-constant-amplitude ones. Smearing overlaps primaries and multiples in
-the Radon domain -> leakage; the flip side is that Radon demultiple
-also damages the AVO of primaries.
-"""
+"""Three limits of moveout demultiple: aperture, velocity inversion, and AVO."""
 
 import numpy as np
 import matplotlib.pyplot as plt
+import matplotlib.patheffects as pe
 
-DT, TMAX = 0.004, 2.6
-DX, XMAX = 25.0, 3000.0
-BAND = (5.0, 90.0)
-
-
-def ricker(f_dom, n, dt):
-    t = (np.arange(n) - (n - 1) / 2) * dt
-    return (1 - 2 * (np.pi * f_dom * t) ** 2) * np.exp(-(np.pi * f_dom * t) ** 2)
+DT = 0.002
+XMAX = 3000.0
+x = np.linspace(0, XMAX, 121)
+t = np.arange(0, 3.4, DT)
+BLUE, ORANGE = "#0072B2", "#D55E00"
 
 
-fig = plt.figure(figsize=(15.5, 9.5))
-gs = fig.add_gridspec(2, 4, hspace=0.42, wspace=0.3)
+def ricker(time_from_peak, frequency=30):
+    phase_sq = (np.pi * frequency * time_from_peak)**2
+    return (1 - 2 * phase_sq) * np.exp(-phase_sq)
 
-# ---------------- Panel (a): differential moveout vs offset -------------------
-axa = fig.add_subplot(gs[0, :2])
-x = np.arange(0, XMAX + DX, DX)
-for t0, vp, vm, c, lbl in [
-        (1.0, 2000, 1650, "crimson", "$V_p=2000$, $V_m=1650$ m/s"),
-        (2.0, 2300, 1750, "darkorange", "$V_p=2300$, $V_m=1750$ m/s")]:
-    dt_diff = (np.sqrt(t0**2 + (x / vm) ** 2)
-               - np.sqrt(t0**2 + (x / vp) ** 2)) * 1e3
-    axa.plot(x, dt_diff, color=c, lw=2.2, label=lbl)
-axa.axhspan(0, 15, color="0.85", alpha=0.6)
-axa.text(1750, 7, "below wavelet resolution (~15 ms)", fontsize=9, color="0.3")
-axa.axvspan(0, 600, color="crimson", alpha=0.08)
-axa.annotate("near offsets:\nno discrimination\n-> hard mute",
-             xy=(350, 42), fontsize=10, color="crimson", ha="center")
-axa.set_xlabel("Offset (m)")
-axa.set_ylabel("Multiple arrives later than primary by (ms)")
-axa.set_title("(a) The discrimination signal dies at near offsets")
-axa.legend(fontsize=9)
-axa.grid(alpha=0.3)
-axa.set_xlim(0, XMAX)
 
-# ---------------- Panel (b): velocity inversion -------------------------------
-axv = fig.add_subplot(gs[0, 2])
-depths = [0, 400, 900, 1400]
-vels = [2000, 1500, 2300]
-for i, (z0, z1, v) in enumerate(zip(depths[:-1], depths[1:], vels)):
-    axv.fill_betweenx([z0, z1], 0, v, color=["#d9c9a8", "#cfe8ff", "#d9c9a8"][i])
-    axv.text(v - 60, (z0 + z1) / 2, f"{v} m/s", ha="right", va="center", fontsize=9)
-axv.plot([2000, 1500, 2300], [400, 400, 900], "o", ms=0)
-axv.step([2000, 1500, 2300, 2300], [400, 400, 900, 1400], where="pre",
-         color="k", lw=1.5)
-axv.set_xlim(0, 2600)
-axv.set_ylim(1400, 0)
-axv.set_xlabel("Velocity (m/s)")
-axv.set_ylabel("Depth (m)")
-axv.set_title("(b) Model with velocity\ninversion (fast over slow)")
-axv.annotate("inversion", xy=(1750, 400), xytext=(2100, 620), fontsize=10,
-             color="crimson", arrowprops=dict(arrowstyle="->", color="crimson"))
+def show_section(ax, data, horizontal, time, clip):
+    dx = horizontal[1] - horizontal[0]
+    dt = time[1] - time[0]
+    ax.imshow(data, extent=(horizontal[0] - dx/2, horizontal[-1] + dx/2,
+                            time[-1] + dt/2, time[0] - dt/2),
+              aspect="auto", cmap="gray", vmin=-clip, vmax=clip)
+    ax.set_xlim(horizontal[0], horizontal[-1])
 
-# gather after NMO at primary velocities
-nt = int(TMAX / DT)
-t_ax = np.arange(nt) * DT
-events = [  # (t0, V_event, amplitude, kind)  kind: p/s/im
-    (0.400, 2000, 0.8, "p"),    # top of slow layer
-    (1.067, 1705, 1.0, "p"),    # base of slow layer
-    (1.733, 1954, 0.9, "p"),    # deep primary
-    (1.733, 1629, 0.45, "im"),  # internal multiple of the slow layer
-    (2.133, 1705, 0.5, "s"),    # surface multiple (2x trip to slow layer)
-]
-# primary velocity function for NMO (interp at event times)
-vp_t = np.interp([e[0] for e in events if e[3] == "p"],
-                 [0.4, 1.067, 1.733], [2000, 1705, 1954])
-wav = ricker(30, 41, DT)
-gather = np.zeros((nt, len(x)))
-for (t0, v, amp, kind), vpn in zip(events, vp_t):
-    for j, xj in enumerate(x):
-        tj = np.sqrt(t0**2 + (xj / v) ** 2)          # event moveout
-        tn = np.sqrt(t0**2 + (xj / vpn) ** 2)        # NMO-corrected time
-        i0 = int(np.floor(tn / DT))
-        frac = tn / DT - i0
-        for off, wt in ((0, 1 - frac), (1, frac)):
-            s = i0 + off - 20
-            lo, hi = max(0, s), min(nt, s + 41)
-            if hi > lo:
-                gather[lo:hi, j] += amp * wt * wav[lo - s:hi - s]
 
-axg = fig.add_subplot(gs[0, 3])
-v = np.percentile(np.abs(gather), 99.5)
-axg.imshow(gather, extent=[0, XMAX, TMAX, 0], aspect="auto", cmap="gray",
-           vmin=-v, vmax=v)
-axg.set_xlabel("Offset (m)")
-axg.set_ylabel("Time (s)")
-axg.set_title("(b) After NMO at primary\nvelocities")
-axg.annotate("internal multiple:\nalmost flat -> leaks", xy=(2500, 1.75),
-             xytext=(900, 2.35), fontsize=9, color="crimson",
-             arrowprops=dict(arrowstyle="->", color="crimson"))
-axg.annotate("surface multiple:\nstrongly curved -> removed", xy=(2800, 2.18),
-             xytext=(700, 0.75), fontsize=9, color="seagreen",
-             arrowprops=dict(arrowstyle="->", color="seagreen"))
+def callout(ax, text, target, label):
+    note = ax.annotate(text, xy=target, xytext=label, va="center", fontsize=9,
+                       bbox=dict(boxstyle="round,pad=0.25", fc="white", ec="none"),
+                       arrowprops=dict(arrowstyle="->", color="black", lw=1.2))
+    note.arrow_patch.set_path_effects([pe.withStroke(linewidth=3, foreground="white")])
 
-# ---------------- Panel (c): AVO smear in the Radon panel ---------------------
-Q_LABEL = np.linspace(-40, 300, 69)
-q_axis = Q_LABEL * 1e-3 / XMAX**2
-NQ = len(Q_LABEL)
-# post-NMO gather: primary with AVO (residual -10 ms), multiple constant
-# amplitude (residual +105 ms)
-# synthesise in the frequency domain: exact parabolas, AVO = amplitude
-# varying linearly with offset (per-sample picking would add timing jitter)
-specs = [  # (t0, residual ms, amp at zero offset, amp at far offset)
-    (0.9, -10, 1.0, 0.25),     # primary with AVO
-    (1.6, 105, 0.7, 0.7),      # multiple, constant amplitude
-]
-freqs = np.fft.rfftfreq(nt, DT)
-band = np.where((freqs >= BAND[0]) & (freqs <= BAND[1]))[0]
-W = np.fft.rfft(wav, n=nt) * np.exp(2j * np.pi * freqs * 20 * DT)
-avo_f = np.zeros((len(freqs), len(x)), dtype=complex)
-for t0, res_ms, a0, a1 in specs:
-    q = res_ms * 1e-3 / XMAX**2
-    amp = a0 + (a1 - a0) * x / XMAX
-    for k in band:
-        avo_f[k, :] += amp * W[k] * np.exp(-2j * np.pi * freqs[k] * (t0 + q * x**2))
 
-# damped least-squares inverse per frequency slice
-LAM_FRAC = 1e-2
-M = np.zeros((NQ, len(freqs)), dtype=complex)
-Drec = np.zeros_like(avo_f)
-for k in band:
-    L = np.exp(-2j * np.pi * freqs[k] * np.outer(q_axis, x**2))
-    G = L.conj() @ L.T
-    M[:, k] = np.linalg.solve(
-        G + LAM_FRAC * np.linalg.norm(G, 2) * np.eye(NQ),
-        L.conj() @ avo_f[k, :])
-    Drec[k, :] = L.T @ M[:, k]
+fig = plt.figure(figsize=(12, 7.5), layout="constrained")
+grid = fig.add_gridspec(2, 2, width_ratios=[1, 2.35], height_ratios=[1.3, 1])
+ax_near = fig.add_subplot(grid[0, 0])
 
-Mf = np.zeros((NQ, nt), dtype=complex)
-Mf[:, :len(freqs)] = M
-radon_t = np.fft.irfft(Mf, n=nt, axis=1)
-rms = lambda a: float(np.sqrt(np.mean(a**2)))
-print(f"panel (c) LS data-fit residual: "
-      f"{rms(np.fft.irfft(avo_f - Drec, n=nt, axis=1)) / rms(np.fft.irfft(avo_f, n=nt, axis=1)) * 100:.1f}%")
+# (a) The curves start at the same two-way time within each example.
+for t0, vp, vm, color in [(1.0, 2000, 1650, BLUE), (2.0, 2300, 1750, ORANGE)]:
+    separation = 1e3 * (np.hypot(t0, x / vm) - np.hypot(t0, x / vp))
+    ax_near.plot(x, separation, color=color, lw=2.2, label=fr"$t_0$ = {t0:g} s")
+ax_near.axhspan(0, 15, color="0.88", label="< 15 ms (example)")
+ax_near.set(title="(a) Near-offset overlap", xlabel="Offset (m)",
+            ylabel="Primary–multiple time separation (ms)", xlim=(0, XMAX),
+            xticks=[0, 1000, 2000, 3000], ylim=(0, 290))
+ax_near.grid(alpha=0.25)
+ax_near.legend(loc="upper left", fontsize=9)
 
-axc = fig.add_subplot(gs[1, :2])
-vp2 = np.percentile(np.abs(radon_t), 99.5)
-axc.imshow(radon_t.T, extent=[Q_LABEL[0], Q_LABEL[-1], TMAX, 0], aspect="auto",
-           cmap="gray", vmin=-vp2, vmax=vp2)
-axc.annotate("constant amplitude:\ncompact blob", xy=(105, 1.6),
-             xytext=(150, 2.15), fontsize=10, color="seagreen",
-             arrowprops=dict(arrowstyle="->", color="seagreen"))
-axc.annotate("AVO: amplitude varies\nwith offset -> smearing", xy=(-10, 0.9),
-             xytext=(-35, 0.42), fontsize=10, color="crimson",
-             arrowprops=dict(arrowstyle="->", color="crimson"))
-axc.set_xlabel("Residual moveout at 3000 m (ms)")
-axc.set_ylabel("Time (s)")
-axc.set_title("(c) AVO smears the event along the curvature axis")
+# (b) Hyperbolic approximation: RMS velocity is weighted by the time spent
+# in each layer. Both multiples overlap a primary at zero offset.
+velocity = np.array([2200, 1500, 1520, 2900])
+layer_time = np.array([0.4, 0.6, 0.6, 0.4])  # two-way vertical times (s)
+depths = np.r_[0, np.cumsum(layer_time * velocity / 2)]
+primary_times = np.cumsum(layer_time)
+primary_rms = np.sqrt(np.cumsum(layer_time * velocity**2) / primary_times)
 
-axs = fig.add_subplot(gs[1, 2:], frameon=False)
-axs.axis("off")
-axs.text(0.0, 0.95,
-         "What this means for the method family\n"
-         "-------------------------------------\n"
-         "1. Near offsets: no moveout difference -> data there is\n"
-         "   simply muted, creating a gap (and gap -> imaging artifacts).\n\n"
-         "2. Velocity inversions: internal multiples inherit nearly\n"
-         "   primary-like kinematics -> they leak through every\n"
-         "   move-out filter.\n\n"
-         "3. Non-hyperbolicity (complex overburden, diffractions):\n"
-         "   events do not focus to a point in ANY Radon domain\n"
-         "   (they are not single parabolas).\n\n"
-         "4. AVO: smearing overlaps families in the panel, and the\n"
-         "   mute itself damages primary AVO.\n\n"
-         "Conclusion: kinematic discrimination is cheap and effective\n"
-         "where velocity increases with depth -- but none of its\n"
-         "assumptions survives a hard geological case. That is what\n"
-         "motivates the prediction family of Session 2.",
-         va="top", fontsize=10.5, family="monospace")
 
-fig.suptitle("Limitations of move-out (kinematic) demultiple methods",
-             fontsize=14)
-fig.savefig("figures/term02_lec03/term02_lec03_kinematic_limits.png",
-            dpi=150, bbox_inches="tight")
-print("saved term02_lec03_kinematic_limits.png")
+def hyperbola(travel_times):
+    t0 = travel_times.sum()
+    rms = np.sqrt(np.dot(travel_times, velocity**2) / t0)
+    return np.hypot(t0, x / rms)
+
+
+primary_arrivals = [np.hypot(t0, x / rms) for t0, rms in zip(primary_times, primary_rms)]
+internal = hyperbola(np.array([0.4, 1.2, 0, 0]))  # repeat within the slow bed
+surface = hyperbola(np.array([0.8, 1.2, 0, 0]))   # repeat from surface to its base
+recorded = sum(0.8 * ricker(t[:, None] - arrival) for arrival in primary_arrivals)
+recorded += 0.5 * ricker(t[:, None] - internal) + 0.65 * ricker(t[:, None] - surface)
+
+# NMO pull-back: for each output time and offset, sample the recorded trace
+# at its predicted input time. All events see the same primary velocity field.
+slowness_sq = np.interp(t, primary_times, 1 / primary_rms**2)
+input_time = np.sqrt(t[:, None]**2 + slowness_sq[:, None] * x**2)
+corrected = np.column_stack([np.interp(sample_times, t, trace, left=0, right=0)
+                             for sample_times, trace in zip(input_time.T, recorded.T)])
+
+model, raw, nmo = grid[0, 1].subgridspec(1, 3, width_ratios=[0.62, 1, 1]).subplots()
+for v, top, base, color in zip(velocity, depths[:-1], depths[1:],
+                               ["#EACCA7", "#CBE5F3", "#EAF3F8", "#EACCA7"]):
+    model.axhspan(top, base, color=color, ec="0.7")
+    model.text(0.5, (top + base) / 2, f"{v} m/s", ha="center", va="center", fontsize=9)
+model.set(title="(b) Fast over slow", ylabel="Depth (m)", xticks=[],
+          yticks=np.arange(0, 2000, 500), ylim=(depths[-1], 0))
+for ax, data, title in [(raw, recorded, "Before NMO"), (nmo, corrected, "After primary NMO")]:
+    show_section(ax, data, x, t, clip=1.05)
+    ax.set(title=title, xlabel="Offset (m)", xticks=[0, 1000, 2000, 3000],
+           ylim=(2.9, 0.24), yticks=np.arange(0.5, 2.9, 0.5))
+raw.set_ylabel("Time (s)")
+nmo.tick_params(labelleft=False)
+
+# The internal multiple is unresolved from the third primary on the raw gather.
+for label, arrival, offset, position in [
+    ("Primary 1", primary_arrivals[0], 1800, (1600, 0.45)),
+    ("Primary 2", primary_arrivals[1], 900, (250, 0.80)),
+    ("Primary 3 +\ninternal multiple", primary_arrivals[2], 1900, (210, 1.50)),
+    ("Primary 4", primary_arrivals[3], 1800, (230, 1.83)),
+    ("Surface multiple", surface, 2450, (580, 2.64)),
+]:
+    j = np.searchsorted(x, offset)
+    callout(raw, label, (x[j], arrival[j]), position)
+
+j = np.searchsorted(x, 2600)
+internal_nmo = np.interp(internal[j], input_time[:, j], t)
+surface_nmo = np.interp(surface[j], input_time[:, j], t)
+callout(nmo, "Flat primary", (x[j], primary_times[1]), (450, 0.74))
+callout(nmo, "Internal multiple\nnear the primary", (x[j], internal_nmo), (350, 1.28))
+callout(nmo, "Surface multiple\nstill curved", (x[j], surface_nmo), (500, 2.57))
+
+# (c) Same parabola in both cases; only the offset-dependent amplitudes change.
+# Solve damped least squares on a curvature grid, one frequency at a time.
+residual_ms = np.arange(-200, 201, 5)
+freqs = np.fft.rfftfreq(len(t), DT)
+radon_f = np.zeros((len(residual_ms), len(freqs), 2), dtype=complex)
+moveout = np.outer(residual_ms * 1e-3, (x / XMAX)**2)
+amp = 1 - 0.85 * x / XMAX
+# Match input RMS amplitudes to isolate focusing from overall gain.
+amplitudes = np.column_stack([np.full_like(x, np.sqrt(np.mean(amp**2))), amp])
+for k in np.flatnonzero((freqs >= 5) & (freqs <= 90)):
+    f = freqs[k]
+    operator = np.exp(-2j * np.pi * f * moveout.T)
+    gram = operator.conj().T @ operator
+    damping = 0.01 * np.linalg.eigvalsh(gram)[-1]
+    spectrum = (f / 30)**2 * np.exp(-(f / 30)**2 - 2j * np.pi * f * 0.9)
+    radon_f[:, k, :] = np.linalg.solve(gram + damping * np.eye(len(residual_ms)),
+                                     operator.conj().T @ (spectrum * amplitudes))
+radon = np.fft.irfft(radon_f, n=len(t), axis=1)
+radon_clip = 0.7 * np.abs(radon).max()
+constant, variable = grid[1, :].subgridspec(1, 2).subplots()
+for i, (ax, title) in enumerate([(constant, "(c) Radon: constant amplitude"),
+                                 (variable, "Radon: amplitude decreases with offset")]):
+    show_section(ax, radon[:, :, i].T, residual_ms, t, clip=radon_clip)
+    ax.set(title=title, xlabel="Residual moveout at 3000 m (ms)",
+           ylim=(1.02, 0.78), yticks=[0.8, 0.9, 1.0])
+constant.set_ylabel(r"Intercept time $\tau$ (s)")
+variable.tick_params(labelleft=False)
+
+fig.suptitle("Limits of moveout-based demultiple", fontsize=15)
+fig.savefig("figures/term02_lec03/term02_lec03_kinematic_limits.png", dpi=150)

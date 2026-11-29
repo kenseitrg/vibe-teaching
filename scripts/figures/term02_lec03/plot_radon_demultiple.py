@@ -1,187 +1,170 @@
-"""Figure: Parabolic Radon demultiple — the Hampson (1986) workflow.
+"""Show a tapered parabolic Radon mute on a synthetic CMP gather.
 
-Panels left to right:
-  1. Input CMP gather (hyperbolic primaries + multiples).
-  2. After NMO with a velocity chosen BETWEEN the primary and multiple
-     stacking velocities: primaries ~flat to slightly overcorrected
-     (residual 0...-45 ms), multiples undercorrected (+60...+110 ms,
-     small enough that the residual moveout is still parabolic and the
-     NMO stretch stays small).
-  3. Least-squares parabolic Radon panel: primaries focus at small
-     residual moveout, multiples at large. The red dashed line is the
-     mute boundary: keep |residual| < 50 ms, zero the rest.
-  4. Inverse Radon of the kept zone, NMO removed -> estimated primaries.
-  5. Difference: input minus output = the removed multiples.
-
-What to notice: the far offsets are cleaned best (moveout difference is
-largest there); the near offsets keep a residual because primaries and
-multiples converge to the same traveltime at x -> 0. This motivates the
-near-offset hard mute discussed in the limitations section.
-
-Data are synthesised directly in the frequency domain,
-    d(f, x) = sum_events amp * W(f) * exp(-2i*pi*f*t0(x)),
-t0(x) = sqrt(t0^2 + (x/v)^2), so every event lies exactly on its
-hyperbola (per-sample picking would add timing jitter that biases the
-Radon fit).
+Apply NMO to the hyperbolic events, estimate the Radon panel by damped
+least squares, and mute positive residual moveout. Map the kept panel back
+through inverse Radon and inverse NMO, then inspect input minus output.
 """
 
-import numpy as np
 import matplotlib.pyplot as plt
+import numpy as np
+from scipy.interpolate import CubicSpline
 
-DT, TMAX = 0.004, 2.6
-DX, XMAX = 25.0, 2000.0
+DT, NT = 0.004, 768  # extra time padding keeps FFT wraparound off the plot
+X = np.arange(0.0, 2001.0, 25.0)  # offset (m)
+TIME = DT * np.arange(NT)
+FREQ = np.fft.rfftfreq(NT, DT)
+BAND = (0.0 < FREQ) & (FREQ < 105.0)  # includes the wavelet band after NMO stretch
+VNMO = 2300.0
+MOVEOUT = np.arange(-70.0, 161.0, 5.0)  # q * X[-1]**2, in ms
+DAMPING = 1e-4  # fraction of the largest eigenvalue of LᴴL (noise-free demo)
+MUTE_START, MUTE_END = 35.0, 65.0  # ms of positive moveout at the far offset
 
-# (label, t0 [s], stacking velocity [m/s], amplitude)
-EVENTS = [
-    ("primary 1", 0.70, 2300, 1.0),
-    ("primary 2", 1.50, 2500, 0.9),
-    ("primary 3", 2.20, 2700, 0.85),
-    ("multiple 1", 2.00, 1900, 0.7),
-    ("multiple 2", 1.35, 1950, 0.55),
-    ("multiple 3", 1.00, 2000, 0.4),
-]
-
-VNMO = 2300.0        # NMO velocity between primary and multiple velocities
-Q_LABEL = np.arange(-60.0, 321.0, 5.0)     # residual moveout (ms) at far offset
-BAND = (5.0, 90.0)
-LAM_FRAC = 1e-2      # damping as fraction of ||G||^2
-MUTE = 50.0          # [ms] half-width of the kept q-zone
-F_DOM = 30.0         # [Hz] dominant frequency of the wavelet
+# (zero-offset time in s, stacking velocity in m/s, amplitude)
+PRIMARIES = [(0.70, 2300, 1.0), (1.50, 2500, 0.9), (2.20, 2700, 0.85)]
+MULTIPLES = [(2.00, 1900, 0.7), (1.35, 1950, 0.55), (1.00, 2000, 0.4)]
 
 
-def ricker(f_dom, n, dt):
-    """Ricker wavelet, centred at sample (n - 1) / 2."""
-    t = (np.arange(n) - (n - 1) / 2) * dt
-    return (1 - 2 * (np.pi * f_dom * t) ** 2) * np.exp(-(np.pi * f_dom * t) ** 2)
+def cosine_ramp(values, start, end):
+    """Smoothly increase from 0 at start to 1 at end."""
+    u = np.clip((values - start) / (end - start), 0.0, 1.0)
+    return 0.5 * (1.0 - np.cos(np.pi * u))
 
 
-# --- data: synthesised in the frequency domain (exact hyperbolas) ---------------
-nt = int(TMAX / DT)
-x = np.arange(0.0, XMAX + DX, DX)
-nx = len(x)
-freqs = np.fft.rfftfreq(nt, DT)
-nf = len(freqs)
-band = np.where((freqs >= BAND[0]) & (freqs <= BAND[1]))[0]
-
-wav = ricker(F_DOM, 41, DT)
-# spectrum re-centred at t = 0 (the time-domain wavelet starts at sample 0)
-W = np.fft.rfft(wav, n=nt) * np.exp(2j * np.pi * freqs * 20 * DT)
-
-data_f = np.zeros((nf, nx), dtype=complex)
-for _, t0, v, amp in EVENTS:
-    t0x = np.sqrt(t0 ** 2 + (x / v) ** 2)          # hyperbolic moveout
-    for k in band:
-        data_f[k, :] += amp * W[k] * np.exp(-2j * np.pi * freqs[k] * t0x)
-data = np.fft.irfft(data_f, n=nt, axis=0)
+def synthetic_gather(events):
+    """Place the wavelets on exact hyperbolas using Fourier time shifts."""
+    t = DT * np.arange(-20, 21)
+    w2 = (np.pi * 30.0 * t) ** 2
+    wavelet = (1.0 - 2.0 * w2) * np.exp(-w2)
+    f = FREQ[:, None]
+    spectrum = np.fft.rfft(wavelet, n=NT)[:, None] * np.exp(2j * np.pi * f * 20 * DT)
+    # Smooth band edges avoid ringing from a sharp spectral cut.
+    spectrum *= cosine_ramp(f, 0, 5) * (1.0 - cosine_ramp(f, 80, 100))
+    data_f = np.zeros((len(FREQ), len(X)), dtype=complex)
+    for t0, velocity, amplitude in events:
+        traveltime = np.hypot(t0, X / velocity)
+        data_f += amplitude * spectrum * np.exp(-2j * np.pi * f * traveltime)
+    return np.fft.irfft(data_f, n=NT, axis=0)
 
 
-def nmo(data, x, v, inverse=False):
-    """NMO correction (or its exact inverse) by linear interpolation.
+def nmo(data, inverse=False):
+    """Resample each trace using the forward or inverse NMO time mapping.
 
-    Forward: output(t) = input(sqrt(t^2 + (x/v)^2)) — an event at
-    t0x(x) = sqrt(t0^2 + (x/v)^2) lands flat at t0.
-    Inverse: the exact opposite mapping, output(t) = input(sqrt(t^2 - (x/v)^2))
-    for t >= x/v (zero otherwise), used to undo the correction.
+    Cubic interpolation limits the amplitude loss of two resampling passes.
+    Samples outside the mapped time range are zero, not extrapolated.
     """
-    t = np.arange(data.shape[0]) * DT
     out = np.zeros_like(data)
-    for j, xj in enumerate(x):
-        if not inverse:   # forward: read the input at the shifted time
-            t_read = np.sqrt(t ** 2 + (xj / v) ** 2)
-            out[:, j] = np.interp(t_read, t, data[:, j], left=0.0, right=0.0)
-        else:             # inverse: undo the shift; no input maps to t < x/v
-            ok = t >= xj / v
-            t_read = np.sqrt(t[ok] ** 2 - (xj / v) ** 2)
-            out[ok, j] = np.interp(t_read, t, data[:, j], left=0.0, right=0.0)
+    for j, xj in enumerate(X):
+        delay = xj / VNMO
+        sample = CubicSpline(TIME, data[:, j], extrapolate=False)
+        if inverse:
+            valid = TIME >= delay
+            read_time = np.sqrt(TIME[valid] ** 2 - delay ** 2)
+        else:
+            read_time = np.hypot(TIME, delay)
+            valid = read_time <= TIME[-1]
+            read_time = read_time[valid]
+        out[valid, j] = sample(read_time)
     return out
 
 
-q_axis = Q_LABEL * 1e-3 / XMAX ** 2
-
-# --- NMO with the velocity between primaries and multiples ----------------------
-dnmo = nmo(data, x, VNMO)
-Dnmo = np.fft.rfft(dnmo, axis=0)
-
-# --- LS parabolic Radon panel of the NMO'd gather -------------------------------
-# modeling: d(f) = L^T m(f),  L(q, x) = exp(-2i*pi*f*q*x^2)
-M = np.zeros((len(q_axis), nf), dtype=complex)
-Drec = np.zeros((nf, nx), dtype=complex)
-for k in band:
-    L = np.exp(-2j * np.pi * freqs[k] * np.outer(q_axis, x ** 2))
-    G = L.conj() @ L.T
-    M[:, k] = np.linalg.solve(
-        G + LAM_FRAC * np.linalg.norm(G, 2) * np.eye(len(q_axis)),
-        L.conj() @ Dnmo[k, :])
-    Drec[k, :] = L.T @ M[:, k]
-
-# QC: reconstruction residual of the full (unmuted) panel
-rms = lambda a: float(np.sqrt(np.mean(a ** 2)))
-print(f"LS Radon data-fit residual (vs NMO'd gather): "
-      f"{rms(np.fft.irfft(Dnmo - Drec, n=nt, axis=0)) / rms(dnmo) * 100:.1f}%")
+def radon_fit(data):
+    """Estimate m for each frequency using (LᴴL + λ²I)m = Lᴴd."""
+    delay = (X[:, None] / X[-1]) ** 2 * MOVEOUT[None, :] * 1e-3
+    operator = np.exp(-2j * np.pi * FREQ[BAND, None, None] * delay)
+    adjoint = operator.conj().swapaxes(1, 2)
+    gram = adjoint @ operator
+    damping = DAMPING * np.linalg.eigvalsh(gram)[:, -1, None, None]
+    data_f = np.fft.rfft(data, axis=0)[BAND]
+    model = np.linalg.solve(gram + damping * np.eye(len(MOVEOUT)),
+                            adjoint @ data_f[..., None])
+    return operator, model[..., 0]
 
 
-def to_time(Mc):
-    """Inverse temporal FFT of a q-f panel."""
-    Mf = np.zeros((len(q_axis), nt), dtype=complex)
-    Mf[:, :nf] = Mc
-    return np.fft.irfft(Mf, n=nt, axis=1)
+def to_time(spectra):
+    """Restore omitted frequencies as zeros before the inverse FFT."""
+    full = np.zeros((len(FREQ), spectra.shape[1]), dtype=complex)
+    full[BAND] = spectra
+    return np.fft.irfft(full, n=NT, axis=0)
 
 
-radon_t = to_time(M)
+def synthesize(operator, model):
+    """Map a Radon model to offset traces in the NMO-corrected domain."""
+    return to_time((operator @ model[..., None])[..., 0])
 
-# mute: keep small residual moveout
-keep = np.where(np.abs(Q_LABEL)[:, None] <= MUTE, M, 0.0)
 
-# inverse Radon of the kept zone -> NMO-domain primaries, then inverse NMO
-# NOTE: M/keep columns are indexed by frequency index k (band holds those indices)
-Drec = np.zeros((nf, nx), dtype=complex)
-for k in band:
-    L = np.exp(-2j * np.pi * freqs[k] * np.outer(q_axis, x ** 2))
-    Drec[k, :] = L.T @ keep[:, k]
-prim_nmo = np.fft.irfft(Drec, n=nt, axis=0)
-prim = nmo(prim_nmo, x, VNMO, inverse=True)
-removed = data - prim
+def relative_rms(error, reference):
+    return np.linalg.norm(error) / np.linalg.norm(reference)
 
-# --- figure ---------------------------------------------------------------------
-fig, axes = plt.subplots(1, 5, figsize=(17, 6.2), sharey=True)
-v = np.percentile(np.abs(data), 99.5)
-vp = np.percentile(np.abs(radon_t), 99.0)
 
-axes[0].imshow(data, extent=[0, XMAX, TMAX, 0], aspect="auto", cmap="gray",
-               vmin=-v, vmax=v)
-axes[0].set_title("1. Input CMP\n(primaries + multiples)")
-axes[0].set_ylabel("Time (s)")
+def plot_section(ax, section, coordinates, clip):
+    """Place data samples at pixel centers, with time increasing downwards."""
+    half_step = (coordinates[1] - coordinates[0]) / 2
+    ax.imshow(section, aspect="auto", cmap="gray", interpolation="bilinear",
+              vmin=-clip, vmax=clip,
+              extent=(coordinates[0] - half_step, coordinates[-1] + half_step,
+                      (NT - 0.5) * DT, -DT / 2))
+    ax.set_ylim(2.48, 0.48)
+    ax.tick_params(labelsize=10)
 
-axes[1].imshow(dnmo, extent=[0, XMAX, TMAX, 0], aspect="auto",
-               cmap="gray", vmin=-v, vmax=v)
-axes[1].set_title(f"2. NMO @ {VNMO:.0f} m/s\n(between primary and multiple)")
 
-axes[2].imshow(radon_t.T, extent=[Q_LABEL[0], Q_LABEL[-1], TMAX, 0], aspect="auto",
-               cmap="gray", vmin=-vp, vmax=vp)
-axes[2].axvline(-MUTE, color="crimson", ls="--", lw=1.8)
-axes[2].axvline(MUTE, color="crimson", ls="--", lw=1.8)
-axes[2].fill_betweenx([0, TMAX], MUTE, Q_LABEL[-1], color="crimson", alpha=0.12)
-axes[2].fill_betweenx([0, TMAX], Q_LABEL[0], -MUTE, color="crimson", alpha=0.12)
-axes[2].text(90, 0.10, "muted\n(multiples)", color="crimson", fontsize=10)
-axes[2].text(-55, 0.10, "kept\n(primaries)", color="royalblue", fontsize=10)
-axes[2].set_title(f"3. LS parabolic Radon\n+ mute |residual| > {MUTE:.0f} ms")
-axes[2].set_xlabel(f"Residual moveout at {XMAX:.0f} m (ms)")
+def main():
+    primary = synthetic_gather(PRIMARIES)
+    multiples = synthetic_gather(MULTIPLES)
+    data = primary + multiples
+    corrected = nmo(data)
+    operator, model = radon_fit(corrected)
+    unmuted = synthesize(operator, model)
 
-axes[3].imshow(prim, extent=[0, XMAX, TMAX, 0], aspect="auto", cmap="gray",
-               vmin=-v, vmax=v)
-axes[3].set_title("4. Inverse Radon +\ninverse NMO: primaries")
+    # Undercorrected multiples have positive residual moveout here. Keep all
+    # negative curvatures rather than cutting through overcorrected primaries.
+    keep = 1.0 - cosine_ramp(MOVEOUT, MUTE_START, MUTE_END)
+    output = nmo(synthesize(operator, model * keep), inverse=True)
+    removed = data - output
 
-axes[4].imshow(removed, extent=[0, XMAX, TMAX, 0], aspect="auto", cmap="gray",
-               vmin=-v, vmax=v)
-axes[4].set_title("5. Removed\n(= 1 − 4)")
+    # Separate numerical round-trip error from the error after separation.
+    print(f"Unmuted Radon data-fit residual: {relative_rms(unmuted - corrected, corrected):.2%}")
+    print(f"Unmuted NMO + Radon round-trip error: "
+          f"{relative_rms(nmo(unmuted, inverse=True) - data, data):.2%}")
+    print(f"Output error relative to known primary RMS: {relative_rms(output - primary, primary):.2%}")
 
-for ax in axes:
-    ax.set_xlabel("Offset (m)")
-axes[2].set_xlabel(f"Residual moveout at {XMAX:.0f} m (ms)")
+    fig, axes = plt.subplots(1, 5, figsize=(12, 5.4), sharey=True)
+    fig.subplots_adjust(left=0.065, right=0.98, bottom=0.19, top=0.79, wspace=0.22)
+    fig.suptitle("Parabolic Radon demultiple", fontsize=18, fontweight="bold", y=0.965)
 
-fig.suptitle("Radon demultiple workflow (Hampson 1986): NMO -> parabolic Radon "
-             "-> mute -> inverse", fontsize=14)
-fig.tight_layout(rect=(0, 0, 1, 0.92))
-fig.savefig("figures/term02_lec03/term02_lec03_radon_demultiple.png",
-            dpi=150, bbox_inches="tight")
-print("saved term02_lec03_radon_demultiple.png")
+    clip = np.percentile(np.abs(data), 99.5)
+    for i, section in [(0, data), (1, corrected), (3, output), (4, removed)]:
+        plot_section(axes[i], section, X / 1000, clip)
+        axes[i].set(xlim=(0, 2), xticks=[0, 1, 2], xlabel="Offset (km)")
+
+    radon = to_time(model)
+    ax = axes[2]
+    plot_section(ax, radon, MOVEOUT, np.percentile(np.abs(radon), 99))
+    ax.set(xlim=(MOVEOUT[0], MOVEOUT[-1]), xticks=[-60, 0, 60, 120],
+           xlabel="Far-offset moveout (ms)")
+    ax.axvspan(MUTE_START, MUTE_END, color="#E69F00", alpha=0.24, lw=0)
+    ax.axvspan(MUTE_END, MOVEOUT[-1], color="#E69F00", alpha=0.08, lw=0)
+    for edge in (MUTE_START, MUTE_END):
+        ax.axvline(edge, color="#E69F00", ls="--", lw=1.2)
+    for label, moveout in [("Keep", -18), ("Mute", 112)]:
+        ax.text(moveout, 0.58, label, ha="center", va="center", fontsize=10,
+                bbox=dict(facecolor="white", edgecolor="none", pad=2))
+
+    titles = ["1. Input CMP\nPrimaries + multiples", "2. After NMO\n2300 m/s",
+              "3. LS Radon\n$\\tau$–$q$ panel + mute", "4. Estimated primaries\nUndo Radon and NMO",
+              "5. Removed signal\nInput − output"]
+    for ax, title in zip(axes, titles):
+        ax.set_title(title, fontsize=11, pad=8)
+    axes[0].set(ylabel="Time (s)", yticks=[0.5, 1.0, 1.5, 2.0, 2.4])
+    fig.text(0.5, 0.064,
+             f"Orange band: mute tapers from {MUTE_START:.0f} to {MUTE_END:.0f} ms at 2 km. "
+             "All four offset gathers use the same display gain.",
+             ha="center", fontsize=10)
+
+    path = "figures/term02_lec03/term02_lec03_radon_demultiple.png"
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+    print(f"saved {path}")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,22 +1,10 @@
-"""Figure: The multiple period varies with offset — and tau-p fixes it.
+"""Compare water-layer round-trip time, recorded spacing, and tau-p spacing.
 
-Left: raypaths of a water-layer reverberation for increasing emergence
-angle. One round trip in the water layer along a slanted path is
-LONGER than the vertical round trip: dt(p) = dt_0 / cos(theta), with
-sin(theta) = p * v_w.
-
-Middle: what this does to a CMP gather. The reverberation train from a
-deeper primary: at near offsets the train repeats with the vertical
-period dt_0; at far offsets every arrival of the family follows its own
-hyperbola and the local period stretches. A single prediction gap
-cannot match all offsets at once — the limitation of predictive
-deconvolution in x-t.
-
-Right: in the tau-p domain every p-trace contains ONE propagation angle
-per event family, so the period is constant along the trace:
-dt_tau(p) = dt_0 * sqrt(1 - p^2 v_w^2)   (intercept-time period),
-a known, analytic function of p. Predictive deconvolution can then be
-applied trace-by-trace in tau-p (next figure).
+A slanted ray takes longer to make a round trip than a vertical ray.
+At fixed offset, successive multiples arrive at different angles; the
+spacing between the first two arrivals decreases with offset in this
+example. At fixed ray parameter p, the intercept-time spacing is constant
+along the trace, so each p-trace can use its own prediction gap.
 """
 
 import numpy as np
@@ -34,100 +22,92 @@ def ricker(f_dom, n, dt):
     return (1 - 2 * (np.pi * f_dom * t) ** 2) * np.exp(-(np.pi * f_dom * t) ** 2)
 
 
-fig = plt.figure(figsize=(15, 6.5))
+fig, (ax1, ax2, ax3) = plt.subplots(
+    1, 3, figsize=(15, 6), gridspec_kw={"width_ratios": [1, 1.35, 1]}
+)
+# Reserve space below the axis labels for the three panel captions.
+fig.subplots_adjust(left=0.06, right=0.98, bottom=0.25, top=0.85, wspace=0.35)
 
 # --- left: raypaths ----------------------------------------------------------
-ax1 = fig.add_axes((0.03, 0.16, 0.24, 0.66))
 ax1.axhspan(0, H, color="#cfe8ff", alpha=0.85)
 ax1.axhspan(H, 150, color="#d9c9a8", alpha=0.9)
 ax1.axhline(0, color="k", lw=2)
 ax1.axhline(H, color="saddlebrown", lw=2)
 angles = [5, 25, 45, 60]
-colors = plt.cm.viridis(np.linspace(0.1, 0.85, len(angles)))
-for c, th in zip(colors, angles):
-    xw = H * np.tan(np.radians(th))
-    xs = np.array([0, xw, 0, xw, 0])
-    zs = np.array([0, H, 0, H, 0])
-    ax1.plot(xs, zs, color=c, lw=1.8)
-    ax1.plot([-xw / 2], [-8], "o", ms=0)
-    ax1.text(xs[-1] + 8, 8, f"{th}$^\\circ$", fontsize=8, color=c, va="center")
-ax1.plot(0, 0, "*", ms=14, color="darkorange", zorder=5)
-ax1.set_xlim(-15, 260)
-ax1.set_ylim(150, -25)
-ax1.set_xlabel("Offset (m)")
-ax1.set_ylabel("Depth (m)")
-ax1.set_title("One water round trip,\nfour emergence angles", fontsize=11)
+colors = plt.cm.viridis(np.linspace(0.10, 0.65, len(angles)))
+for color, angle in zip(colors, angles):
+    xw = H * np.tan(np.radians(angle))
+    ax1.plot([0, xw, 2 * xw], [0, H, 0], color=color, lw=2)
+    # Put the label above the exit point, outside the raypaths.
+    ax1.annotate(f"{angle}°", (2 * xw, 0), xytext=(0, 8),
+                 textcoords="offset points", ha="center", va="bottom",
+                 fontsize=11, fontweight="bold", color=color)
+ax1.plot(0, 0, "*", ms=12, color="darkorange", zorder=5)
+ax1.set_xlim(-25, 385)
+ax1.set_ylim(135, -25)
+ax1.set_yticks([0, 25, 50, 75, 100, 125])
+ax1.set_xlabel("Source–receiver offset (m)", fontsize=12)
+ax1.set_ylabel("Depth (m)", fontsize=12)
+ax1.set_title("(a) Water-layer round trips", fontsize=13, pad=10)
 
 # --- middle: reverberation train in a CMP -------------------------------------
-ax2 = fig.add_axes((0.33, 0.16, 0.32, 0.66))
-nt = int(TMAX / DT)
-t = np.arange(nt) * DT
-offsets = [0, 900, 1800]      # m
-cols = ["k", "darkblue", "crimson"]
+t = np.arange(int(TMAX / DT)) * DT
+offsets = [0, 900, 1800]             # m
+colors = ["#222222", "#0072B2", "#B74B00"]
 wav = ricker(F_DOM, 41, DT)
-traces = {}
-for xoff, col in zip(offsets, cols):
-    tr = np.zeros(nt)
-    # deep primary + water reverberations; each arrival follows a hyperbola
-    # with water velocity; zero-offset times t0 + n*dt0(p=0)
-    n_arr = 9
-    for n in range(n_arr):
-        t0 = 0.5 + n * DT0
+# A deeper primary and eight water reverberations, each on its own hyperbola.
+zero_offset_times = 0.5 + np.arange(9) * DT0
+for xoff, color in zip(offsets, colors):
+    tr = np.zeros_like(t)
+    arrival_times = np.hypot(zero_offset_times, xoff / VW)
+    for n, arrival in enumerate(arrival_times):
         amp = 0.75 ** n
-        tj = np.sqrt(t0**2 + (xoff / VW) ** 2)
-        i0 = int(round(tj / DT))
-        if i0 + len(wav) < nt:
+        i0 = int(round(arrival / DT)) - len(wav) // 2  # align peak with arrival time
+        if i0 + len(wav) < len(t):
             tr[i0:i0 + len(wav)] += amp * wav
-    traces[xoff] = tr
-    ax2.plot(0.55 * tr / max(np.abs(tr).max(), 1e-12) + xoff / 1800, t, color=col, lw=0.9)
-
-for xoff, col, lbl in zip(offsets, cols,
-                          ["x = 0", "x = 900 m", "x = 1800 m"]):
-    # local period annotation
-    if xoff == 0:
-        y1, y2 = 0.5, 0.5 + DT0
-    else:
-        y1 = np.sqrt(0.5**2 + (xoff / VW) ** 2)
-        y2 = np.sqrt((0.5 + DT0) ** 2 + (xoff / VW) ** 2)
-    ax2.annotate("", xy=(xoff / 1800 - 0.28, y2), xytext=(xoff / 1800 - 0.28, y1),
-                 arrowprops=dict(arrowstyle="<->", color=col))
-    ax2.text(xoff / 1800 - 0.33, (y1 + y2) / 2,
-             f"{(y2 - y1) * 1e3:.0f} ms", rotation=90, va="center",
-             ha="right", fontsize=8.5, color=col)
-ax2.set_xlim(-0.75, 1.35)
-ax2.set_ylim(TMAX, 0)
-ax2.set_yticks([])
-ax2.set_xticks([0, 0.5, 1.0])
-ax2.set_xticklabels(["0", "900", "1800"])
-ax2.set_xlabel("Offset (m)")
-ax2.set_title("Reverberation train vs offset:\nperiod stretches at far offsets",
-              fontsize=11)
+    # Limit wiggle width so each trace has clear space for its bracket and label.
+    ax2.plot(xoff + 155 * tr / np.abs(tr).max(), t, color=color, lw=1.15)
+    first, second = arrival_times[:2]
+    spacing = second - first
+    midpoint = (first + second) / 2
+    ax2.errorbar(xoff + 210, midpoint, yerr=spacing / 2, fmt="none",
+                 color=color, capsize=4, capthick=1.4, elinewidth=1.4)
+    ax2.text(xoff + 270, midpoint, f"{spacing * 1e3:.0f} ms", va="center",
+             fontsize=11, fontweight="bold", color=color)
+ax2.set_xlim(-180, 2460)
+ax2.set_ylim(2.1, 0.35)
+ax2.set_ylabel("Arrival time (s)", fontsize=12)
+ax2.set_xticks(offsets)
+ax2.set_xlabel("Source–receiver offset (m)", fontsize=12)
+ax2.set_title("(b) Arrival spacing at fixed offset", fontsize=13, pad=10)
 
 # --- right: period in intercept time tau --------------------------------------
-ax3 = fig.add_axes((0.72, 0.16, 0.25, 0.66))
 p = np.linspace(0, 1 / VW * 0.999, 400)          # s/m
 dt_tau = DT0 * np.sqrt(1 - (p * VW) ** 2)
-ax3.plot(p * 1e3, dt_tau * 1e3, lw=2.4, color="seagreen")
-ax3.axhline(DT0 * 1e3, color="0.6", ls=":")
-ax3.text(0.62, DT0 * 1e3 + 1, "$\\Delta t_0$ (vertical)", fontsize=9, color="0.4")
-ax3.set_xlabel("Ray parameter p (ms/m)")
-ax3.set_ylabel("Intercept-time period $\\Delta\\tau(p)$ (ms)")
-ax3.set_title("In tau-p the period is a known\nfunction of p — constant per trace",
-              fontsize=11)
+ax3.plot(p * 1e3, dt_tau * 1e3, lw=2.4, color="seagreen", zorder=3)
+ax3.axhline(DT0 * 1e3, color="0.45", lw=1.4, ls=":")
+ax3.set_ylim(0, 145)
+ax3.set_xlabel(r"Ray parameter $p$ (ms/m)", fontsize=12)
+ax3.set_ylabel(r"Intercept-time spacing $\Delta\tau$ (ms)", fontsize=12)
+ax3.set_title(r"(c) Period on each $\tau$–$p$ trace", fontsize=13, pad=10)
 ax3.grid(alpha=0.3)
-ax3.text(0.08, 100,
-         "$\\Delta\\tau(p) = \\Delta t_0\\,\\sqrt{1 - p^2 v_w^2}$",
-         fontsize=12, color="seagreen",
-         bbox=dict(fc="white", ec="seagreen", alpha=0.9))
 
-fig.suptitle("Why predictive deconvolution fails at offset — and why tau-p "
-             "repairs it", fontsize=14)
-fig.text(0.5, 0.02,
-         "Same water layer, same physics, three coordinate systems. In x-t the "
-         "period is offset-dependent (middle); in tau-p it collapses to one "
-         "analytic curve (right),\nso ONE prediction gap per p-trace removes "
-         "the whole reverberation family (demonstrated in the next figure).",
-         ha="center", fontsize=10, color="0.25")
-fig.savefig("figures/term02_lec04/term02_lec04_period_vs_offset.png",
-            dpi=150, bbox_inches="tight")
+fig.suptitle("Water-layer multiples: arrival spacing and the prediction gap",
+             fontsize=17, fontweight="bold", y=0.97)
+captions = [
+    "Larger angles give longer round trips.\n"
+    "Angles are measured from vertical.\n"
+    "Depth scale is exaggerated.",
+    "Brackets mark the first two arrivals.\n"
+    "Their spacing shrinks as offset increases.",
+    r"One prediction gap per $p$-trace:" "\n"
+    r"$\Delta\tau(p) = \Delta t_0\sqrt{1 - p^2 v_w^2}$" "\n"
+    f"Dotted line: vertical period ({DT0 * 1e3:.0f} ms).",
+]
+for ax, caption in zip((ax1, ax2, ax3), captions):
+    panel = ax.get_position()
+    fig.text((panel.x0 + panel.x1) / 2, 0.14, caption,
+             ha="center", va="top", fontsize=11, color="0.25", linespacing=1.55)
+
+fig.savefig("figures/term02_lec04/term02_lec04_period_vs_offset.png", dpi=150)
 print("saved term02_lec04_period_vs_offset.png")

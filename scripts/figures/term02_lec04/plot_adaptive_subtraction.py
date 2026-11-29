@@ -1,140 +1,156 @@
-"""Figure: Adaptive subtraction — the Wiener matching filter.
+"""Adaptive subtraction: follow the matching and subtraction paths, then compare traces.
 
-Left: the workflow diagram: in local space-time windows, estimate a
-short filter a(t) that matches the multiple MODEL to the DATA (Wiener
-normal equations: autocorrelation of the model x cross-correlation of
-data and model), convolve, subtract.
-
-Right: a worked 1D example. The data contain a primary overlapping a
-multiple; the predicted model has the right kinematics but the wrong
-amplitude (x1.4), a 6 ms delay and a slightly different wavelet.
-Top: direct subtraction leaves a large residual. Bottom: the Wiener
-matching filter (11 samples, one window) absorbs amplitude + phase +
-wavelet error; subtraction removes the multiple and keeps the primary.
-
-The same engine closes the loop of every model-driven noise method:
-SRME, surface-wave removal (Term 3), modeled diffractions, 4D matching.
+The synthetic example fits one short two-sided Wiener filter in a single
+trace window. The primary and multiple are separated in time to show the
+mechanics; preservation is not guaranteed when the events overlap.
 """
 
-import numpy as np
 import matplotlib.pyplot as plt
-from scipy.linalg import solve_toeplitz
-
-DT, TMAX = 0.004, 1.6
-NT = int(TMAX / DT)
-T_PRIM, T_MULT = 0.62, 0.80          # arrival times (they overlap)
+import numpy as np
+from matplotlib.patches import FancyBboxPatch, FancyArrowPatch, Rectangle
+from matplotlib.path import Path
 
 
-def ricker(f_dom, n, dt, delay=0.0):
-    t = (np.arange(n) - (n - 1) / 2) * dt + delay
-    return (1 - 2 * (np.pi * f_dom * t) ** 2) * np.exp(-(np.pi * f_dom * t) ** 2)
+DT = 0.004  # s
+PRIMARY_TIME, MULTIPLE_TIME = 0.62, 0.80  # s
+WINDOW = 0.56, 0.88  # s
+LAGS = np.arange(-5, 6)  # 11 taps; can advance or delay the model
+
+INK = "#172B3A"
+MUTED = "#4B5E6D"
+BLUE = "#0072B2"
+ORANGE = "#B34B00"
+TEAL = "#007C65"
 
 
-t = np.arange(NT) * DT
-
-# "true" events
-prim = np.zeros(NT)
-i0 = int(round(T_PRIM / DT))
-prim[i0 - 25:i0 + 26] += ricker(30, 51, DT)
-mult = np.zeros(NT)
-i0 = int(round(T_MULT / DT))
-mult[i0 - 30:i0 + 31] += 0.8 * ricker(24, 61, DT)     # lower frequency
-data = prim + mult
-
-# imperfect model: amplitude x1.4, +6 ms delay, wavelet 22 Hz
-model = np.zeros(NT)
-i0 = int(round((T_MULT + 0.006) / DT))
-model[i0 - 25:i0 + 26] += 0.8 * 1.4 * ricker(22, 51, DT)
-
-# --- direct vs adaptive subtraction -------------------------------------------
-direct = data - model
-
-def match_filter(d, m, n=11, eps=0.05):
-    """Wiener matching filter: min || d - a*m ||^2 (prewhitened)."""
-    rmm = np.correlate(m, m, mode="full")[len(m) - 1:]
-    rmm = np.concatenate([rmm, np.zeros(n)])[:n]
-    rdm = np.correlate(d, m, mode="full")[len(m) - 1:]
-    rdm = np.concatenate([rdm, np.zeros(n)])[:n]
-    rmm = rmm * (1.0 + eps)
-    return solve_toeplitz(rmm, rdm)
+def ricker(time, frequency, arrival):
+    """Evaluate a wavelet at an exact arrival time, even between samples."""
+    phase = np.pi * frequency * (time - arrival)
+    return (1 - 2 * phase**2) * np.exp(-phase**2)
 
 
-a = match_filter(data, model, n=11)
-adapted = np.convolve(model, a)[:NT]
-adaptive = data - adapted
-res_direct = np.linalg.norm(direct - prim) / np.linalg.norm(prim)
-res_adapt = np.linalg.norm(adaptive - prim) / np.linalg.norm(prim)
-print(f"primary damage, direct subtraction: {res_direct:.2f}")
-print(f"primary damage, adaptive subtraction: {res_adapt:.2f}")
-
-fig = plt.figure(figsize=(15.5, 8))
-
-# --- workflow diagram ----------------------------------------------------------
-axd = fig.add_axes((0.03, 0.52, 0.30, 0.42))
-axd.set_xlim(0, 10)
-axd.set_ylim(0, 10)
-axd.axis("off")
+def match_model(data, model, window):
+    """Fit shifted copies of the model to the data inside the window."""
+    padded = np.pad(model, (max(LAGS), max(LAGS)))
+    indices = np.arange(model.size) + max(LAGS)
+    shifted = padded[indices[:, None] - LAGS]
+    local = shifted[window]
+    autocorr = local.T @ local
+    crosscorr = local.T @ data[window]
+    # Prewhiten: boost only the diagonal by 0.5% of the zero-lag energy.
+    damping = 0.005 * autocorr[len(LAGS) // 2, len(LAGS) // 2]
+    taps = np.linalg.solve(autocorr + damping * np.eye(len(LAGS)), crosscorr)
+    return shifted @ taps
 
 
-def box(x, y, w, h, text, fc="white", ec="0.3"):
-    axd.add_patch(plt.Rectangle((x, y), w, h, fc=fc, ec=ec, lw=1.5))
-    axd.text(x + w / 2, y + h / 2, text, ha="center", va="center", fontsize=9)
+def draw_workflow(ax):
+    """Show what estimates the filter, what it acts on, and what is subtracted."""
+    ax.set_axis_off()
+
+    def box(cx, cy, width, height, title, detail, edge, face):
+        ax.add_patch(FancyBboxPatch(
+            (cx - width / 2, cy - height / 2), width, height,
+            boxstyle="round,pad=0,rounding_size=0.014", transform=ax.transAxes,
+            facecolor=face, edgecolor=edge, linewidth=1.25, zorder=2,
+        ))
+        ax.text(cx, cy + 0.020, title, ha="center", va="center",
+                transform=ax.transAxes, fontsize=11, weight="bold", color=edge)
+        ax.text(cx, cy - 0.028, detail, ha="center", va="center",
+                transform=ax.transAxes, fontsize=10, color=INK)
+
+    def arrow(points, color=MUTED):
+        ax.add_patch(FancyArrowPatch(
+            path=Path(points), transform=ax.transAxes,
+            arrowstyle="-|>", mutation_scale=12, linewidth=1.4,
+            color=color, capstyle="round", joinstyle="round", zorder=1,
+        ))
+
+    box(0.28, 0.90, 0.37, 0.15, r"Data $d$", "Recorded trace", BLUE, "#EAF4FA")
+    box(0.72, 0.90, 0.37, 0.15, r"Model $m$", "Predicted multiple", ORANGE, "#FFF2E7")
+    box(0.50, 0.64, 0.60, 0.15, r"Fit filter $a$", "Wiener solve per local window", INK, "#F2F5F7")
+    box(0.50, 0.40, 0.60, 0.15, "Match the model", r"Filter $m$ to get $a*m$", ORANGE, "#FFF2E7")
+    box(0.50, 0.16, 0.60, 0.15, "Subtract from data", r"$d - a*m$", TEAL, "#E5F4EE")
+
+    arrow([(0.28, 0.825), (0.28, 0.715)], BLUE)
+    arrow([(0.72, 0.825), (0.72, 0.715)], ORANGE)
+    arrow([(0.50, 0.565), (0.50, 0.475)])
+    arrow([(0.50, 0.325), (0.50, 0.235)], ORANGE)
+    # The original data bypass matching; only the model is filtered.
+    arrow([(0.095, 0.90), (0.045, 0.90), (0.045, 0.16), (0.20, 0.16)], BLUE)
+    arrow([(0.905, 0.90), (0.955, 0.90), (0.955, 0.40), (0.80, 0.40)], ORANGE)
+    ax.text(0.50, 0.025, "Output: estimate of the primary signal", ha="center",
+            va="center", transform=ax.transAxes, fontsize=10.5, color=TEAL)
 
 
-def arrow(x1, y1, x2, y2):
-    axd.annotate("", xy=(x2, y2), xytext=(x1, y1),
-                 arrowprops=dict(arrowstyle="->", lw=1.4, color="0.3"))
+def main():
+    time = np.arange(251) * DT
+    primary = ricker(time, 30, PRIMARY_TIME)
+    multiple = 0.80 * ricker(time, 24, MULTIPLE_TIME)
+    data = primary + multiple
+    model = 1.4 * 0.80 * ricker(time, 22, MULTIPLE_TIME + 0.006)
+    window = (time >= WINDOW[0]) & (time <= WINDOW[1])
+    direct = data - model
+    adaptive = data - match_model(data, model, window)
+
+    def relative_error(output):
+        """RMS difference from the true primary, relative to its own RMS."""
+        return np.linalg.norm((output - primary)[window]) / np.linalg.norm(primary[window])
+
+    fig = plt.figure(figsize=(10, 6), dpi=150)
+    fig.text(0.045, 0.95, "Adaptive subtraction: match the multiple before subtracting",
+             fontsize=18, weight="bold", color=INK)
+    fig.text(0.045, 0.868, "Workflow", fontsize=13, weight="bold", color=INK)
+    fig.text(0.46, 0.868, "Worked example: one trace window", fontsize=13, weight="bold", color=INK)
+    fig.text(0.46, 0.826, "Prediction: 40% too strong, 6 ms late, different wavelet",
+             fontsize=10, color=MUTED)
+    draw_workflow(fig.add_axes((0.033, 0.13, 0.38, 0.69)))
+
+    grid = fig.add_gridspec(3, 1, left=0.46, right=0.97, top=0.75, bottom=0.14, hspace=0.54)
+    panels = [
+        ("Inputs", data, BLUE, None),
+        (r"Direct subtraction: $d-m$", direct, BLUE, relative_error(direct)),
+        (r"Adaptive subtraction: $d-a*m$", adaptive, TEAL, relative_error(adaptive)),
+    ]
+    for i, (title, trace, color, error) in enumerate(panels):
+        ax = fig.add_subplot(grid[i])
+        ax.set_title(title, loc="left", fontsize=11, weight="bold", color=INK, pad=6)
+        ax.axhline(0, color="#D6DFE5", lw=1, zorder=0)
+        for arrival in (PRIMARY_TIME, MULTIPLE_TIME):
+            ax.axvline(arrival, color="#CBD5DB", lw=1, linestyle=":", zorder=0)
+        if i == 0:
+            ax.plot(time, trace, color=color, lw=1.9, label=r"Data $d$")
+            ax.plot(time, model, color=ORANGE, lw=1.8, linestyle="--", label=r"Model $m$")
+            for arrival, label in [(PRIMARY_TIME, "Primary"), (MULTIPLE_TIME, "Multiple")]:
+                ax.text(arrival, -0.93, label, ha="center", va="center", fontsize=9, color=MUTED)
+            ax.legend(loc="upper right", bbox_to_anchor=(1, 1.32), frameon=False,
+                      ncols=2, fontsize=9, columnspacing=1, borderaxespad=0)
+        else:
+            ax.plot(time, trace, color=color, lw=1.9)
+            ax.plot(time, primary, color=MUTED, lw=1.2, linestyle=(0, (3, 3)),
+                    label="True primary")
+            ax.set_title(f"RMS error: {error:.0%}", loc="right", fontsize=10, color=color, pad=6)
+            ax.legend(loc="upper right", frameon=False, fontsize=9, borderaxespad=0.2)
+
+        ax.set(xlim=WINDOW, ylim=(-1.17, 1.26), yticks=[-1, 0, 1],
+               xticks=np.arange(60, 86, 5) / 100)
+        ax.tick_params(axis="both", labelsize=9, colors=MUTED, length=3)
+        ax.spines[["right", "top"]].set_visible(False)
+        ax.spines[["left", "bottom"]].set_color("#B8C6CF")
+        if i == 2:
+            ax.set_xlabel("Time (s)", fontsize=10, color=INK)
+        else:
+            ax.tick_params(axis="x", bottom=False, labelbottom=False)
+
+    fig.text(0.426, 0.445, "Amplitude (relative units)", rotation=90,
+             ha="center", va="center", fontsize=10, color=INK)
+    fig.text(0.46, 0.034, "RMS error is measured against the true primary, relative to its RMS.",
+             fontsize=9, color=MUTED)
+    output = "figures/term02_lec04/term02_lec04_adaptive_subtraction.png"
+    fig.savefig(output)
+    plt.close(fig)
+    print(f"Saved {output} (relative RMS error: {relative_error(direct):.1%} direct, "
+          f"{relative_error(adaptive):.1%} adaptive)")
 
 
-box(0.3, 7.6, 3.0, 1.6, "DATA\n$d$ (primaries + multiples)")
-box(6.7, 7.6, 3.0, 1.6, "multiple MODEL\n$m$ (SRME prediction)", fc="#ffe9e5",
-    ec="crimson")
-box(3.9, 5.4, 2.2, 1.4, "local windows\n(space, time)")
-box(0.6, 3.2, 3.4, 1.4, "ACF(m), CCF(d,m)\nin window")
-box(5.4, 3.2, 3.4, 1.4, "solve Wiener\n$R_{mm} a = r_{dm}$")
-box(3.3, 1.2, 3.4, 1.4, "subtract\n$d - a * m$")
-arrow(1.8, 7.6, 4.4, 6.8)
-arrow(8.2, 7.6, 5.6, 6.8)
-arrow(4.4, 5.4, 2.3, 4.6)
-arrow(5.6, 5.4, 7.1, 4.6)
-arrow(4.0, 3.2, 5.4, 3.9)
-arrow(7.1, 3.2, 5.6, 3.9)
-arrow(5.0, 1.2, 5.0, 0.3)
-axd.text(5.0, 0.1, "OUTPUT: primaries", ha="center", fontsize=10,
-         color="seagreen", fontweight="bold")
-axd.set_title("adaptive subtraction workflow", fontsize=11)
-axd.text(0.1, 9.7, "parameters: filter length, window sizes,\n"
-         "prewhitening, L1/L2 choice", fontsize=9, color="0.35")
-
-# --- traces ---------------------------------------------------------------------
-gs = fig.add_gridspec(2, 2, left=0.40, right=0.98, top=0.92, bottom=0.08,
-                      hspace=0.35, wspace=0.25)
-panels = [
-    (gs[0, 0], [(data, "k", "data $d$"), (model, "crimson", "model $m$ (wrong amp/phase)")],
-     "inputs in the window"),
-    (gs[0, 1], [(direct, "royalblue", f"direct $d-m$: damage {res_direct:.0%}"),
-                (prim, "0.6", "true primary (reference)")],
-     "direct subtraction fails"),
-    (gs[1, 0], [(adapted, "crimson", "adapted model $a*m$"),
-                (mult, "0.6", "true multiple (reference)")],
-     "matched model vs true multiple"),
-    (gs[1, 1], [(adaptive, "seagreen", f"adaptive $d-a*m$: damage {res_adapt:.0%}"),
-                (prim, "0.6", "true primary (reference)")],
-     "adaptive subtraction keeps the primary"),
-]
-for gs_slot, curves, title in panels:
-    ax = fig.add_subplot(gs_slot)
-    for tr, c, lbl in curves:
-        ax.plot(tr, t, color=c, lw=1.1, label=lbl)
-    ax.set_ylim(1.15, 0.30)
-    ax.set_xlim(-2.2, 2.2)
-    ax.set_ylabel("Time (s)")
-    ax.set_title(title, fontsize=10.5)
-    ax.legend(fontsize=8, loc="lower right")
-    ax.axhspan(0.52, 0.92, color="0.95")
-
-fig.suptitle("Adaptive subtraction = Wiener matching filter in local windows "
-             "(Term 1 Lec 06 equations, new job)", fontsize=14)
-fig.savefig("figures/term02_lec04/term02_lec04_adaptive_subtraction.png",
-            dpi=150, bbox_inches="tight")
-print("saved term02_lec04_adaptive_subtraction.png")
+if __name__ == "__main__":
+    main()

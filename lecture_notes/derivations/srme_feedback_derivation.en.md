@@ -98,10 +98,7 @@ x_0(t) \;=\; x(t) \;+\; x(t)*x(t) \;+\; x(t)*x(t)*x(t) \;+\;\dots
 $$
 
 **Multiple removal by auto-convolution and summation of the input.**
-Each term is one more order of multiples, expressed through the data
-themselves. Substituting the feedback relation shows the series
-reorganizes the multiple orders: the $k$-th term predicts (part of)
-every order $\ge k$.
+The first correction $x*x$ cancels the first-order surface multiple when added to $x$. Because $x$ already contains multiples, this correction also contributes at higher orders; the following terms correct their weights.
 
 **(c) Iterative (fixed-point) scheme.** Use the implicit form as an
 update rule — start with the data as the first guess:
@@ -113,13 +110,13 @@ p_0^{(i+1)} \;=\; p \;-\; a * p_0^{(i)} * p
 \;}
 $$
 
-($a$ is the surface operator, §3; with $a = 1$ this is the pure
+($a$ is the surface operator, §3; with $a = -\delta(t)$ this is the pure
 impulse-response version.) Each iteration removes one more multiple
 order to leading accuracy:
 
-- iteration 1 subtracts $p*p$, the first-order prediction;
+- iteration 1 subtracts $a*p*p$, the first multiple estimate;
 - iteration 2 subtracts the prediction computed from the *cleaned*
-  estimate, effectively the second order;
+  estimate, correcting the next order;
 - ... converging geometrically to $x_0$ (lecture figure: residual
   $33\% \to 15\% \to 9\% \to 5\% \to \dots$).
 

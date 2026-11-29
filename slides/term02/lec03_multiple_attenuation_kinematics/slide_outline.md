@@ -142,8 +142,8 @@
 
 ## Slide 19 — The Hampson (1986) workflow
 - 1) NMO with a velocity between primary and multiple trends.
-- 2) Forward LS parabolic Radon. 3) Mute large curvature (multiples live there). 4) Inverse transform, inverse NMO.
-- Far offsets clean almost perfectly; near offsets do not (see limitations).
+- 2) Forward LS parabolic Radon. 3) Taper the mute over large positive curvature. 4) Inverse Radon and inverse NMO.
+- Check input minus output at the same gain: it should show mostly multiples. Some multiple energy remains in the output, especially at near offsets.
 - Figure: `term02_lec03_radon_demultiple.png`
 
 ---
@@ -164,9 +164,8 @@
 ---
 
 ## Slide 22 — High-resolution Radon in action
-- Same data, same physics: the sparse panel focuses each event into a compact blob (watch the iteration strip).
-- Data fit barely changes; separability improves dramatically; alias tolerance as a bonus.
-- Demultiple comparison: LS mute leaks; HR mute separates cleanly.
+- Read down each column: damped LS, high-res iteration 4, high-res iteration 12. Each Radon panel sits above its reconstructed gather after the same mute.
+- Follow the first multiple (M₁) near 0.9 s. As its Radon energy focuses outside the keep zone, its residual falls from 25% to 15% to 4% of input M₁ RMS in the marked window.
 - Figure: `term02_lec03_highres_radon.png`
 
 ---

@@ -140,14 +140,14 @@
 
 ## Slide 18 — The Wiener matching filter
 - Same normal equations as Term 1 decon, new job: $R_{mm} a = r_{dm}$ (Toeplitz, Levinson).
-- Worked example: model wrong by x1.4, 6 ms, wrong wavelet -> direct subtraction damages the primary 133%; adaptive 4%.
+- Worked example: the model is 40% too strong and 6 ms late, with a different wavelet. The 11-tap filter cuts relative RMS error against the true primary from 108% to about 3%.
 - The engine of EVERY model-and-subtract method: SRME, surface waves (Term 3), 4D matching.
 - Figure: `term02_lec04_adaptive_subtraction.png`
 
 ---
 
 ## Slide 19 — Parameters and their interaction
-- Filter length = how much you trust the model: long enough for the wavelet error, no longer.
+- Filter length: enough taps to correct the wavelet mismatch, but not so many that the filter fits primaries.
 - Window size = adaptivity vs. stability: small windows chase primaries; large windows miss lateral variation.
 - Two-stage strategy: global inverse-wavelet filter in common-offset; local corrections in shot domain.
 - Iterate: predict -> subtract -> re-predict from cleaner data.
@@ -155,18 +155,18 @@
 ---
 
 ## Slide 20 — L2 vs L1
-- L2 assumes the OUTPUT has minimum energy — exactly wrong where a primary interferes with the multiple.
-- The L2 filter compromises at the overlap: leakage AND primary damage (27% in the demo).
-- L1 treats interference samples as OUTLIERS: primary survives (1% damage); solved by IRLS — the same re-weighting as high-resolution Radon.
+- Same data, model and 3-tap filter support. Only the loss changes.
+- L2 distorts the primary and leaves a residual at the isolated multiple.
+- L1 gives large residuals less influence: relative RMS error against the true primary falls from 57% to less than 1% in this example.
 - Figure: `term02_lec04_l1_vs_l2.png`
 
 ---
 
 ## Slide 21 — The filter-length trap
-- Good model: short and long filters both behave.
-- Bad model (wrong kinematics): short filter leaves residuals; LONG filter shapes the model into the DATA — primaries eaten.
-- Rule: the filter length is a statement about model trust.
-- Figure: `term02_lec04_l1_vs_l2.png`
+- Same prediction: 4 ms late and too strong. Three taps can fix both errors.
+- With 29 taps, the filter can also shift the prediction far enough to fit the primary.
+- Compare what was removed, not just what remains: a quieter output can be worse.
+- Figure: `term02_lec04_filter_length.png`
 
 ---
 
@@ -179,9 +179,9 @@
 ---
 
 ## Slide 23 — The shallow-water chain
-- 30-80 m water: reverberation period shorter than the wavelet (fog) + long-period deeper multiples.
-- No single tool cleans both: tau-p decon (fog) + SRME (long-period) + Radon (residuals).
-- Production chain (EET 06): swell/bad traces -> decon+deghost -> FK (post-critical) -> pred. decon -> interpolation+near offsets -> SRME -> Radon.
+- At 30–80 m water depth, the reverberation period can be comparable to the wavelet duration. Deeper surface multiples can arrive much later.
+- Read the synthetic from top to bottom: a 68 ms prediction gap reduces water reverberation; matched 1D SRME subtraction then attenuates the deep multiple at 2.05 s. The dashed line shows the known primaries.
+- The lower strip shows the field workflow (EET 06). The blue boxes mark the two stages illustrated on one zero-offset trace; the other steps are not simulated.
 - Figure: `term02_lec04_shallow_water_strategy.png`
 
 ---
