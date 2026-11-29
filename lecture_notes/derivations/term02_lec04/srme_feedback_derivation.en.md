@@ -15,9 +15,10 @@ Lecture 04 (Sections 3.1–3.4).
 
 ## 1. The physical starting point
 
-Write the earth's **primary impulse response** as $x_0(t)$: the
-reflection response we would record if the free surface did not reflect
-(no mirror at $z=0$). The free surface has reflection coefficient
+Write $x_0(t)$ for the **subsurface impulse response without free-surface
+reflections** (no mirror at $z=0$). It contains only primaries in our
+simplified example. In a real earth it can include internal multiples:
+those paths do not bounce at the free surface, so SRME leaves them in. The free surface has reflection coefficient
 $r_0 \approx -1$ (a pressure-release boundary: nearly perfect mirror).
 
 **One honest assumption**: a wave that reaches the surface reflects
@@ -100,6 +101,12 @@ $$
 **Multiple removal by auto-convolution and summation of the input.**
 The first correction $x*x$ cancels the first-order surface multiple when added to $x$. Because $x$ already contains multiples, this correction also contributes at higher orders; the following terms correct their weights.
 
+**Try one arrival.** In the impulse example a primary of amplitude $+0.30$
+arrives at 0.36 s. The first surface repeat arrives at $0.36+0.36=0.72$ s
+with amplitude $-0.30^2=-0.09$. At that time the primary convolved with
+itself contributes $+0.09$ to $x*x$. So *adding* the correction cancels
+the negative repeat. It does not cancel every later repeat in one pass.
+
 **(c) Iterative (fixed-point) scheme.** Use the implicit form as an
 update rule — start with the data as the first guess:
 
@@ -178,14 +185,21 @@ $$
 ## 4. When does the series converge?
 
 In the frequency domain the series solution is geometric:
-$x_0 = x(1 + x + x^2 + \dots)$ converges iff $|X(f)| < 1$ for all $f$.
-Since $X = X_0/(1+X_0)$, this means $|X_0(f)| > -\tfrac12$-bounded;
-roughly: the **sum of reflection coefficients along any resonant path
-must not approach $-1$**. Physical reading: a water column whose
-reverberation gain ($R_\text{bot} \cdot |r_0|$) approaches 1 traps the
-energy — the series (and the iteration) then diverges. Real data sit
-well inside the convergence region ($\sum |R_k| \lesssim 0.5$), which
-is why 2–3 iterations suffice in production.
+$X_0 = X(1 + X + X^2 + \dots)$. At each frequency this converges if and
+only if $|X|<1$. Using $X=X_0/(1+X_0)$, the test is
+
+$$
+|X_0|^2 < |1+X_0|^2 = 1 + 2\operatorname{Re}(X_0) + |X_0|^2,
+\qquad\text{or}\qquad \operatorname{Re}(X_0)>-1/2.
+$$
+
+Do not confuse this **inverse** series with the **forward** series in §1,
+whose ratio is $-X_0$. If $X_0=-0.6$ at one frequency, forward reverberations
+decay there, yet $X=-0.6/0.4=-1.5$ and the inverse series grows. For our
+impulse train, $|X_0|\le\sum_k |R_k|=0.47$, so the inverse test passes at
+every frequency. This bound is sufficient, not necessary. It does not predict
+how many passes field data need. With a stabilized wavelet operator the
+iteration ratio is $-AP$, not necessarily $X$.
 
 ---
 
@@ -209,7 +223,9 @@ Figure 7):
   amplitude the product of the legs' amplitudes (and $r_0$) — time
   convolution again, this time trace-to-trace.
 
-We do not know $x_k$, so we sum over all surface points:
+We do not know $x_k$, so we sum over all surface points. With recorded
+data on **both** legs this is the *first-pass prediction*, not the exact
+multiple field:
 
 $$
 \boxed{\;
@@ -227,25 +243,29 @@ $$
 $$
 
 a matrix product per frequency — this *is* the multidimensional
-convolution. The feedback relation becomes a matrix equation,
+convolution. On this common, uniformly spaced source/receiver grid define
+$B=A\,\Delta x$. The exact feedback relation uses the surface-free response
+on one leg, not the recorded data on both:
 
 $$
-\mathbf{P} \;=\; \mathbf{P}_0 \;+\; A\,\mathbf{P}_0\,\mathbf{P}
+\mathbf{P} \;=\; \mathbf{P}_0 \;+\; B\,\mathbf{P}_0\,\mathbf{P}
 \qquad\Longrightarrow\qquad
-\mathbf{P}_0 \;=\; \mathbf{P} - A\,\mathbf{P}_0\,\mathbf{P} ,
+\mathbf{P}_0 \;=\; \mathbf{P} - B\,\mathbf{P}_0\,\mathbf{P} ,
 $$
 
 solved by the same iteration $\mathbf{P}_0^{(i+1)} =
-\mathbf{P} - A\,\mathbf{P}_0^{(i)}\mathbf{P}$.
+\mathbf{P} - B\,\mathbf{P}_0^{(i)}\mathbf{P}$.
 
 ### 5.2 The multiple contribution gather
 
 For one target trace, the integrand $A\,P(x_r, x_k) P(x_k, x_s)$ as a
-function of $x_k$ is the **MCG**. Each multiple event in it has its
-apex (stationary point of the sum) exactly at the true surface
-reflection point of that path — the diagnostic panel used to QC
-aperture problems (missing near offsets truncate the MCG's flat legs;
-missing shots decimate its columns).
+function of $x_k$, transformed back to time, is the **multiple contribution
+gather (MCG)**: one trace per candidate bounce point. In the flat water-bottom
+example the apex marks the specular bounce: neighboring contributions arrive
+at nearly the same time and reinforce one another. A near-offset gap removes
+columns near the source **or** receiver, wherever either leg is missing.
+If those columns contain the apex, the predicted pulse can be weak even on
+a recorded target trace (companion lecture, Figure 9).
 
 ### 5.3 What the discretization hides
 
@@ -260,9 +280,10 @@ calibrates the coupling constant and still recovers the multiples.
 ### 5.4 3D and beyond
 
 In 3D the integral runs over the 2D surface: $M(x_r, x_s) =
-A \iint P(x_r, x_k) P(x_k, x_s)\, dx_k dy_k$ — the data become a
-matrix per inline/crossline pair, and the requirements (dense shots
-*and* crossline sampling) multiply. This is why 3D SRME drove the
+A \iint P(x_r, x_k) P(x_k, x_s)\, dx_k dy_k$ — the data become one full
+matrix per frequency. Each row identifies a receiver by two horizontal
+coordinates; each column likewise identifies a shot. Prediction now requires
+adequate crossline as well as inline sampling. This is why 3D SRME drove the
 industry to wide-azimuth acquisition, shot interpolation and 5D
 regularization. Internal multiples require removing the "surface"
 assumption entirely — extension methods (IME, Marchenko) exist but are
@@ -272,7 +293,9 @@ beyond this course.
 
 ## 6. Worked example (the lecture figure, quantified)
 
-The figure `term02_lec04_srme_iterations.png` shows the first two passes
+![Read each row from left to right: subtract the new prediction from the same recorded trace.](../../../figures/term02_lec04/term02_lec04_srme_iterations.png)
+
+The figure shows the first two passes
 of §3 on a four-reflector model ($R = 0.30, 0.08, 0.05, 0.04$;
 $\sum|R| = 0.47 < \tfrac12$). It uses a 26 Hz wavelet and $A(f)$
 stabilized at $\varepsilon = 10^{-3}\max|S|^2$ with a band taper at

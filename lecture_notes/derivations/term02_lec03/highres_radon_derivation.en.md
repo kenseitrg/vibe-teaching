@@ -13,19 +13,22 @@ keeps the intuition, this document keeps the algebra.
 
 ## 1. Why parabolas, and why frequency by frequency
 
-After an NMO correction with any reasonable velocity, the residual moveout of
-an event in a CMP gather is approximately parabolic:
+Look at one multiple from the worked example. After NMO it arrives 24 ms
+later at 2000 m than at zero offset, but only 6 ms later at 1000 m.
+Halving the offset quarters the delay. A parabola describes that pattern:
 
 $$
 t(x) \;\approx\; t_0 + q\,x^2 ,
 $$
 
-with $q$ in s/m$^2$ (practical units: residual moveout at maximum offset). The
-claim is empirical: a difference of two hyperbolas with similar velocities is
-well approximated by $q x^2$ over typical offset ranges (Hampson, 1986).
+Here $t_0$ is the zero-offset arrival time. The curvature $q$ has units of
+s/m$^2$; the figure labels each curvature by its **delay at maximum offset**,
+$q x_{\max}^2$, in ms. These are not the same quantity. For hyperbolic
+moveout corrected with a slightly different velocity, the parabola is a
+short-offset approximation, not a law at all offsets.
 
 Write the gather in the temporal frequency domain, trace by trace:
-$d(x, f)$. A parabolic event with amplitude $a$ and intercept $t_0$ has the
+$d(x, f)$. An impulse of amplitude $a$ following this parabola has the
 spectrum
 
 $$
@@ -47,8 +50,10 @@ factorization exists.)
 
 ## 2. Adjoint and inverse
 
-Define the forward modeling matrix at frequency $f$ (curvature $q_i$, offset
-$x_j$):
+One column of the modeling matrix predicts what **one candidate curvature**
+looks like across all offsets. Its entries shift the phase by the delay for
+each trace; the model coefficient supplies amplitude and intercept-time phase
+(and the wavelet spectrum for a band-limited event). At frequency $f$:
 
 $$
 L_{ji}(f) \;=\; e^{-i 2\pi f q_i x_j^2}, \qquad
@@ -81,7 +86,7 @@ input.
 
 ### 2.2 The least-squares inverse
 
-Redefine the forward transform as the *best model that reconstructs the data*:
+Keep the forward model $\mathbf L$ fixed. To go the other way, estimate a model that trades off data fit against model size:
 
 $$
 \mathbf{m}_\text{ls} \;=\; \arg\min_{\mathbf{m}} \left\| \mathbf{d} -
@@ -99,10 +104,11 @@ $$
 \;}
 $$
 
-The stabilization $\lambda^2 \mathbf{I}$ (or, equivalently, truncating the
-small eigenvalues of $\mathbf{G}$) handles the rank deficiency: near-null
-directions — pairs of curvatures the aperture cannot distinguish — are damped
-instead of being inverted with huge amplification.
+The stabilization $\lambda^2 \mathbf{I}$ prevents division by tiny eigenvalues.
+For a noise-free model component with Gram eigenvalue $g$, reconstruction
+retains the fraction $g/(g+\lambda^2)$. Thus poorly distinguished patterns
+(small $g$) are attenuated most. Truncation is a different remedy: it discards
+components below a cutoff instead of shrinking them gradually.
 
 **Sanity checks.**
 
@@ -110,24 +116,19 @@ instead of being inverted with huge amplification.
    parabolas), the undamped LS solution would equal the adjoint. The adjoint is what the LS solution *degenerates to* in the ideal
    case.
 2. Reconstruction: $\hat{\mathbf{d}} = \mathbf{L}
-   \mathbf{m}_\text{ls}$ fits $\mathbf{d}$ up to the damped modes — in
-   practice a few percent residual, versus hundreds of percent for the
-   adjoint round trip.
-3. The price: $\lambda^2$ damps *all* directions equally, including those
-   carrying real (but weak) energy near the null space. The LS panel is
-   focused but not sparse — residual smearing tails remain. This is what the
-   high-resolution transform removes.
+   \mathbf{m}_\text{ls}$ need not fit $\mathbf{d}$ exactly. Measure its residual rather than assuming
+   a percentage; the size of the adjoint round trip also depends on the stack normalization.
+3. The price: a real event can share energy across neighboring curvatures
+   that fit almost equally well. A sparse penalty can reduce these tails.
 
 ---
 
 ## 3. High-resolution Radon: changing the prior
 
-The LS objective says: "among all models that fit, choose the one with the
-smallest total energy." Total energy is the wrong prior for a Radon panel — a
-panel is a collection of a *few compact events*, not a diffuse fog. The
-mathematical expression of "a few big coefficients rather than many small
-ones" is a **sparseness norm**. The standard choice (Sacchi & Ulrych, 1995;
-Trad et al., 2003) is the Cauchy norm:
+When several models fit equally well, damped LS prefers the one with the
+smallest total squared amplitude. But when we expect just a few events, we may
+prefer a panel with a few strong bins. One way to express that preference is
+the **Cauchy penalty** (a penalty, not a norm):
 
 $$
 J(\mathbf{m}) \;=\; \left\| \mathbf{d} - \mathbf{L}\mathbf{m}
@@ -140,16 +141,14 @@ Compare penalties per coefficient:
 
 - **L2** ($\lambda |m_i|^2$): doubling a coefficient quadruples its penalty —
   big coefficients are expensive. The optimizer prefers many small ones.
-- **L1** ($\lambda |m_i|$): penalty grows linearly — many small coefficients
-  cost exactly as much as one big one; indifferent to *how* the energy is
-  distributed among coefficients, but still favors zeros over non-zeros.
+- **L1** ($\lambda |m_i|$): penalty grows linearly — splitting one positive amplitude among positive bins
+  leaves its L1 cost unchanged. Unlike L2, L1 gives no reward for that split;
+  its sharp corner at zero can yield exactly zero coefficients.
 - **Cauchy** ($\lambda \ln(1 + |m_i|^2/\sigma^2)$): grows like L2 for
   $|m_i| \ll \sigma$ (small coefficients are strongly discouraged) but like
-  $\ln|m_i|$ for $|m_i| \gg \sigma$ (big coefficients are almost free). This
-  is a *differentiable* approximation to L1 with better conditioning — the
-  standard practical choice. $\sigma$ sets the crossover: coefficients
-  below $\sigma$ are treated as noise to be suppressed; above it, as events
-  to be kept.
+  $\ln|m_i|$ for $|m_i| \gg \sigma$ (adding amplitude costs progressively less). This smooth penalty is
+  **nonconvex**: the result can depend on the starting model. $\sigma$ sets
+  the crossover, not a hard threshold separating noise from events.
 
 ### 3.2 The normal equations become iterative
 
@@ -157,7 +156,7 @@ $J$ is non-quadratic in $\mathbf{m}$, so we cannot solve it in one linear
 step. Set the gradient to zero:
 
 $$
-\mathbf{L}^{\mathsf H}\left(\mathbf{d} - \mathbf{L}\mathbf{m}\right)
+\mathbf{L}^{\mathsf H}\left(\mathbf{L}\mathbf{m} - \mathbf{d}\right)
 + \lambda\, \mathbf{Q}(\mathbf{m})\, \mathbf{m} \;=\; 0,
 \qquad
 Q_{ii}(\mathbf{m}) \;=\; \frac{1/\sigma^2}{1 + |m_i|^2/\sigma^2}
@@ -165,7 +164,8 @@ Q_{ii}(\mathbf{m}) \;=\; \frac{1/\sigma^2}{1 + |m_i|^2/\sigma^2}
 $$
 
 where $\mathbf{Q}$ is a *diagonal* matrix of weights that depend on the
-current model. Rearranged:
+current model. To obtain a linear update, freeze those weights at the
+current estimate and solve for the next one:
 
 $$
 \boxed{\;
@@ -185,10 +185,10 @@ model-dependent:
   1/\sigma^2$: strong damping — they are crushed toward zero.
 
 Each iteration is the same cost as one LS solve. Start from
-$\mathbf{m}^{(0)} = \mathbf{m}_\text{ls}$; 10–40 iterations suffice. In
+$\mathbf{m}^{(0)} = \mathbf{m}_\text{ls}$ and monitor changes in the fit and the panel. In
 practice $\lambda$ may be *decreased* across iterations (continuation):
-start well-damped (behave like LS), end nearly un-damped (behave like pure
-sparse inversion). Beware, though: as $\lambda \to 0$ the redundant
+start with a stronger penalty, then give the data fit more influence.
+At zero penalty there is no sparsity preference at all. Beware, though: as $\lambda \to 0$ the redundant
 curvature grid re-opens near-null directions of $\mathbf{G}$ and the solve
 can blow up. The lecture figure holds the damping scale and $\sigma$ fixed
 across iterations, so changes between the displayed iterates come from
@@ -197,10 +197,9 @@ same weight to a curvature in every frequency slice (see Section 4).
 
 ### 3.3 What is gained, what is paid
 
-- **Gained:** the panel becomes sparse — each event occupies a compact
-  blob at its true curvature. Mute leakage (multiples bleeding through the
-  keep-zone) drops sharply; aliased events focus too, making the transform
-  more forgiving of coarse sampling.
+- **Gained:** when the available offsets and frequencies can distinguish the events,
+  a more compact panel can reduce multiple energy leaking into the keep-zone.
+  If two curvatures predict identical samples, sparsity alone cannot tell which is real.
 - **Paid:** multiple solves cost more than one damped LS solve, and the
   sparsity scale $\sigma$ and damping need tuning. The pre-mute data fit
   can improve or worsen relative to damped LS: strong bins receive less
@@ -209,17 +208,18 @@ same weight to a curvature in every frequency slice (see Section 4).
 
 ### 3.4 Connection forward
 
-The same sparse-inversion pattern — *quadratic data term + sparseness prior,
-solved by iterative re-weighting* — reappears throughout the course: sparse
-Radon interpolation (Term 3), matching-pursuit Fourier interpolation
-(Term 3 Lecture 06), and robust (L1) adaptive subtraction (Term 2 Lecture 04,
-adaptive subtraction section). Learn it once here; reuse it everywhere.
+Ask **what gets reweighted**. Here it is a *model coefficient*: can a few
+curvatures explain the gather? In robust adaptive subtraction (Lecture 04)
+it is a *data residual*: should one large mismatch dominate the filter fit?
+Both can use repeated weighted solves, but they solve different problems.
 
 ---
 
 ## 4. Worked numerical example (the lecture figure, quantified)
 
-The figure `term02_lec03_highres_radon.png` uses a noise-free synthetic gather:
+![Follow the first multiple across the three solutions: a tighter curvature estimate leaves less energy inside the mute.](../../../figures/term02_lec03/term02_lec03_highres_radon.png)
+
+The example uses a noise-free synthetic gather:
 
 - 101 offsets (0–2000 m, $\Delta x = 20$ m), 21 curvature bins spanning
   $-40$ to $+120$ ms of far-offset moveout, and a 20 Hz Ricker wavelet
