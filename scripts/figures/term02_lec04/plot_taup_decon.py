@@ -1,271 +1,174 @@
-"""Figure: Predictive deconvolution in the tau-p domain.
+"""Show why a flat seabed's reverberations are easier to predict in tau–p.
 
-Top: CMP/shot gather with a water layer: seabed primary, deep primary,
-and the reverberation family (every arrival repeats with the vertical
-period dt0 = 2h/v at zero offset). In x-t the period varies with
-offset (previous figure), so one prediction gap cannot serve all
-traces.
-
-The recipe: (1) forward tau-p (LS, per frequency); (2) on each p-trace
-the period is constant, dt_tau(p) = dt0*sqrt(1 - p^2 v_w^2) — apply
-per-trace predictive deconvolution with that gap; (3) mute the large-p
-traces beyond the deepest primary's ray parameter; (4) inverse tau-p.
-
-Panels: input gather; tau-p panel (before); after per-p decon +
-p-mute; back in x-t: result and removed energy. Bottom: the ACF of a
-far-offset trace (smeared, offset-dependent periods) vs the ACF of a
-p-trace (clean periodicity at the known gap) — why the filter design
-works in tau-p and fails in x-t.
+Slant-stack a synthetic water-bottom gather, then fit a delayed Wiener
+predictor on each p-trace. No p-mute or inverse transform is applied: the
+before/after comparison isolates the effect of predictive deconvolution.
 """
 
 import numpy as np
 import matplotlib.pyplot as plt
 from scipy.linalg import solve_toeplitz
 
-DT, TMAX = 0.004, 2.4
-DX, XMAX = 12.5, 2000.0
-H, VW = 100.0, 1500.0
-DT0 = 2 * H / VW                        # 0.1333 s vertical period
-P_MAX_MUTE = 1.05 / 2400.0              # mute just beyond deepest primary tip p=1/2400
-GAP_EXTRA = 2                           # extra samples of gap (practice)
-OP_LEN = 30                             # prediction operator length (~120 ms)
 
-NT = int(TMAX / DT)
-X = np.arange(0, XMAX + DX, DX)
-NX = len(X)
-T = np.arange(NT) * DT
-
-
-def ricker(f_dom, n, dt):
-    t = (np.arange(n) - (n - 1) / 2) * dt
-    return (1 - 2 * (np.pi * f_dom * t) ** 2) * np.exp(-(np.pi * f_dom * t) ** 2)
+DT, DX = 0.002, 5.0
+H_W, V_W = 100.0, 1500.0
+VERTICAL_PERIOD = 2 * H_W / V_W
+BOUNCE = -0.72  # free-surface reflection times water-bottom reflection
+# Continue the decaying train beyond the displayed window so the filter
+# does not predict a visible extra echo at an artificial cutoff.
+ORDERS = np.arange(1, 25)
+TIME = np.arange(0.0, 3.6 + DT / 2, DT)
+OFFSET = np.arange(-1300.0, 1300.0 + DX, DX)
+P = np.linspace(0.0, 0.48e-3, 97)  # positive-p half, in s/m
+OFFSET_INDEX = np.argmin(np.abs(OFFSET - 600.0))
+P_INDEX = np.argmin(np.abs(P - 0.25e-3))
+OFFSET_COLOR, P_COLOR = "#A54D00", "#0072B2"
 
 
-def minphase_wavelet(f_dom, n, dt):
-    """Minimum-phase wavelet (Ricker convolved with a one-pole decay) —
-    the stationarity/minimum-phase assumption of Wiener deconvolution."""
-    tt = np.arange(n) * dt
-    w = np.convolve(ricker(f_dom, n // 2 + 1, dt), np.exp(-tt * 60.0))[:n]
-    return w / np.abs(w).max()
+def recorded_times(offset):
+    """Each water-layer round trip adds 2 h to the unfolded vertical path."""
+    return np.hypot(ORDERS * VERTICAL_PERIOD, offset / V_W)
 
 
-def add_event(data, t0, v, amp, wav):
-    for j, xj in enumerate(X):
-        tj = np.sqrt(t0 ** 2 + (xj / v) ** 2)
-        i0 = int(np.floor(tj / DT))
-        frac = tj / DT - i0
-        for off, wt in ((0, 1 - frac), (1, frac)):
-            s = i0 + off - (len(wav) - 1) // 2
-            lo, hi = max(0, s), min(NT, s + len(wav))
-            if hi > lo:
-                data[lo:hi, j] += amp * wt * wav[lo - s:hi - s]
+def repeat_spacing(p):
+    """Intercept-time spacing at fixed p = sin(theta) / v_w."""
+    return VERTICAL_PERIOD * np.sqrt(1 - (p * V_W) ** 2)
 
 
-wav = minphase_wavelet(35, 61, DT)
-gather = np.zeros((NT, NX))
-# seabed primary + deep primary
-add_event(gather, 0.1333, VW, 0.9, wav)
-add_event(gather, 1.10, 2400, 1.0, wav)
-# water-layer reverberations attached to both primaries (5 orders)
-for base_t0, base_amp in [(0.1333, 0.9), (1.10, 1.0)]:
-    for n in range(1, 6):
-        add_event(gather, base_t0 + n * DT0, VW, base_amp * 0.72 ** n, wav)
-
-# --- tau-p machinery: slant stack + rho-filtered back projection ----------
-# Forward: scaled adjoint (slant stack) — physical, event-like panel traces.
-# Inverse: adjoint modeling with the rho filter (|f| ramp), i.e. filtered
-# back projection — the same round trip as Term 2 Lecture 02.
-P_AXIS = np.arange(0.0, 1.15 / VW, 0.01 / VW)   # dense; slightly beyond 1/v
-NP_ = len(P_AXIS)
+def make_gather():
+    data = np.zeros((len(TIME), len(OFFSET)))
+    for j, x in enumerate(OFFSET):
+        for order, arrival in zip(ORDERS, recorded_times(x)):
+            phase = (np.pi * 35.0 * (TIME - arrival)) ** 2
+            wavelet = (1 - 2 * phase) * np.exp(-phase)
+            # Alternating polarity and simplified spreading by bounce order.
+            data[:, j] += BOUNCE ** (order - 1) / np.sqrt(order) * wavelet
+    return data
 
 
-def taup_forward(d):
-    """Slant stack: U(p, tau) = (1/NX) sum_x d(tau + p x, x).
-
-    Linear interpolation of each trace onto the shifted time grid; samples
-    shifted out of the record are zero.
-    """
-    U = np.zeros((NP_, NT))
-    for ip, p in enumerate(P_AXIS):
-        acc = np.zeros(NT)
-        for j, xj in enumerate(X):
-            acc += np.interp(T, T + p * xj, d[:, j], left=0.0, right=0.0)
-        U[ip] = acc / NX
-    return U
-
-
-def taup_inverse(U):
-    """Least-squares inverse of the slant stack: per frequency solve
-    d = argmin || U - L.conj() d ||^2  (damped), i.e. invert the adjoint —
-    the same 'redefine the transform as an LS inverse' trick as the
-    parabolic Radon lecture figure."""
-    freqs = np.fft.rfftfreq(NT, DT)
-    Uf = np.fft.rfft(U * NX, axis=1) * DT   # undo the 1/NX scaling, grid units
-    Df = np.zeros((len(freqs), NX), dtype=complex)
-    for k, f in enumerate(freqs):
-        if f < 2.0 or f > 100.0:
-            continue
-        L = np.exp(-2j * np.pi * f * np.outer(P_AXIS, X))
-        rhs = L.T @ Uf[:, k]
-        G = L.T @ L.conj()
-        lam2 = (0.02 * np.trace(G).real / NX) ** 2
-        Df[k, :] = np.linalg.solve(G + lam2 * np.eye(NX), rhs)
-    return np.fft.irfft(Df, n=NT, axis=0) * DX / DT / NX   # grid-unit cleanup
+def slant_stack(data):
+    """Average data(tau + p*x, x) along each line t = tau + p*x."""
+    # Use both sides of the symmetric CMP and taper its aperture edges.
+    weights = np.cos(np.pi / 2 * OFFSET / np.max(OFFSET)) ** 2
+    weights /= weights.sum()
+    panel = np.zeros((len(TIME), len(P)))
+    for i, p in enumerate(P):
+        for j, x in enumerate(OFFSET):
+            panel[:, i] += weights[j] * np.interp(
+                TIME + p * x, TIME, data[:, j], left=0.0, right=0.0
+            )
+    return panel
 
 
-def pred_decon(trace, gap_samples, n=OP_LEN, eps=0.05):
-    """Prediction-error deconvolution with the given prediction gap.
-
-    The prediction filter h predicts x[k] from x[k-gap-n+1..k-gap];
-    its output must be aligned with the gap delay, otherwise the
-    'predictor' would also see the current sample (spiking decon).
-    """
-    rxx = np.correlate(trace, trace, "full")[len(trace) - 1:]
-    rxx = np.concatenate([rxx, np.zeros(gap_samples + n + 1)])
-    R = rxx[:n] * (1 + eps)
-    rhs = rxx[gap_samples:gap_samples + n]
-    h = solve_toeplitz(R, rhs)
-    h_delayed = np.zeros(gap_samples + n)
-    h_delayed[gap_samples:] = h
-    pred = np.convolve(trace, h_delayed)[:len(trace)]
-    return trace - pred
+def autocorrelation(trace):
+    return np.correlate(trace, trace, mode="full")[len(trace) - 1:]
 
 
-U = taup_forward(gather)
-U_decon = U.copy()
-imute = np.searchsorted(P_AXIS, P_MAX_MUTE)
-panel_norm = np.linalg.norm(U)
-for ip, p in enumerate(P_AXIS):
-    if ip >= imute:
-        continue                      # muted p range: leave (zeroed below)
-    tr = U[ip]
-    if np.linalg.norm(tr) < 1e-8 * panel_norm:
-        continue
-    gap = int(round(DT0 * np.sqrt(1 - (p * VW) ** 2) / DT))
-    trd = pred_decon(tr, gap)
-    if np.all(np.isfinite(trd)):
-        U_decon[ip] = trd
-# p-mute
-U_decon[imute:, :] = 0.0
-
-# rho-filter gain calibration: round-trip the un-deconvolved panel once and
-# correct the (deterministic) back-projection gain so amplitudes match.
-rec0 = taup_inverse(U)
-gain = np.linalg.norm(gather) / max(np.linalg.norm(rec0), 1e-12)
-taup_inverse_cal = lambda Uu: taup_inverse(Uu) * gain
-result = taup_inverse_cal(U_decon)
-removed = gather - result
-
-# ACF comparison: far-offset trace vs a p-trace
-def acf(tr, nlag=500):
-    return np.correlate(tr, tr, "full")[len(tr) - 1:len(tr) + nlag] / \
-        (np.correlate(tr, tr, "full")[len(tr) - 1] + 1e-20)
+def prediction_error(trace, gap, n_taps=9, prewhitening=0.01):
+    """Subtract a prediction from samples at delays gap, gap+1, …"""
+    acf = autocorrelation(trace)
+    column = acf[:n_taps].copy()
+    column[0] *= 1 + prewhitening  # diagonal loading, not scaling all lags
+    taps = solve_toeplitz(column, acf[gap:gap + n_taps])
+    delayed_filter = np.r_[np.zeros(gap), taps]
+    return trace - np.convolve(trace, delayed_filter)[:len(trace)]
 
 
-acf_xt = acf(gather[:, -1])
-tr_p = U[10]                            # a p-trace of the slant-stack panel
-acf_p = acf(tr_p)
+def plot_section(ax, section, coordinates, clip):
+    half_bin = (coordinates[1] - coordinates[0]) / 2
+    ax.imshow(section, aspect="auto", cmap="gray", vmin=-clip, vmax=clip,
+              interpolation="bilinear",
+              extent=(coordinates[0] - half_bin, coordinates[-1] + half_bin,
+                      TIME[-1] + DT / 2, -DT / 2))
+    ax.set(ylim=(1.04, 0.0), xlim=(coordinates[0], coordinates[-1]),
+           yticks=np.arange(0.0, 1.01, 0.2))
 
-# --- plot -----------------------------------------------------------------------
-fig = plt.figure(figsize=(16, 9))
-gs = fig.add_gridspec(2, 4, hspace=0.42, wspace=0.3)
 
-v = np.percentile(np.abs(gather), 99.5)
-ax = fig.add_subplot(gs[0, 0])
-ax.imshow(gather, extent=[0, XMAX, TMAX, 0], aspect="auto", cmap="gray",
-          vmin=-v, vmax=v)
-ax.set_xlabel("Offset (m)")
-ax.set_ylabel("Time (s)")
-ax.set_title("input gather:\nreverberating water layer", fontsize=10.5)
-ax.axhline(0.19, color="royalblue", ls=":", lw=1)
-ax.text(XMAX * 0.55, 0.05, "water-bottom family\n(seabed + reverbs)", fontsize=8.5,
-        color="royalblue")
-ax.text(XMAX * 0.55, 1.32, "deep primary\n+ its reverbs", fontsize=8.5,
-        color="royalblue")
+def plot_acf(ax, trace, color):
+    acf = autocorrelation(trace)
+    ax.plot(TIME * 1000, acf / acf[0], color=color, lw=1.6)
+    ax.axhline(0, color="0.75", lw=0.8, zorder=0)
+    ax.set(xlim=(0, 410), ylim=(-0.82, 1.07), xticks=[0, 100, 200, 300, 400],
+           xlabel="Lag (ms)")
 
-ax = fig.add_subplot(gs[0, 1])
-vv = np.percentile(np.abs(U), 99.5)
-ax.imshow(U, extent=[P_AXIS[0] * 1e3, P_AXIS[-1] * 1e3, TMAX, 0],
-          aspect="auto", cmap="gray", vmin=-vv, vmax=vv)
-ax.set_xlabel("p (ms/m)")
-ax.set_ylabel(r"Intercept time $\tau$ (s)")
-ax.set_title("tau-p (slant stack):\nhyperbolas -> ellipses", fontsize=10.5)
-ax.axvline(P_MAX_MUTE * 1e3, color="crimson", ls="--", lw=1.5)
-ax.text(P_MAX_MUTE * 1e3 + 0.01, 1.7, "p-mute", color="crimson", fontsize=9,
-        rotation=90)
 
-ax = fig.add_subplot(gs[0, 2])
-vvd = np.percentile(np.abs(U_decon), 99.5)
-ax.imshow(U_decon, extent=[P_AXIS[0] * 1e3, P_AXIS[-1] * 1e3, TMAX, 0],
-          aspect="auto", cmap="gray", vmin=-vvd, vmax=vvd)
-ax.set_xlabel("p (ms/m)")
-ax.set_ylabel(r"Intercept time $\tau$ (s)")
-ax.set_title("after per-p predictive decon\n+ p-mute: reverbs gone", fontsize=10.5)
+def main():
+    data = make_gather()
+    before = slant_stack(data)
+    gaps = np.rint(repeat_spacing(P) / DT).astype(int)
+    after = np.column_stack([prediction_error(trace, gap)
+                             for trace, gap in zip(before.T, gaps)])
 
-# p-traces before/after at three p values
-ax = fig.add_subplot(gs[0, 3])
-for k, (ip, col) in enumerate([(15, "crimson"), (45, "darkorange"),
-                               (80, "seagreen")]):
-    trb = U[ip] / (np.abs(U[ip]).max() + 1e-12)
-    tra = U_decon[ip] / (np.abs(U[ip]).max() + 1e-12)
-    ax.plot(0.9 * trb + 3 - k, T, color=col, lw=0.8, alpha=0.55)
-    ax.plot(0.9 * tra + 3 - k, T, color=col, lw=1.1)
-    gap_ms = DT0 * np.sqrt(1 - (P_AXIS[ip] * VW) ** 2) * 1e3
-    ax.text(3 - k + 0.35, 2.28, f"p={P_AXIS[ip]*1e3:.2f}\ngap {gap_ms:.0f} ms",
-            fontsize=7.5, color=col, ha="center")
-ax.set_xlim(-0.6, 3.9)
-ax.set_ylim(TMAX, 0)
-ax.set_yticks([])
-ax.set_title("p-traces before (faint)\nand after (bold) decon", fontsize=10.5)
+    x_example = OFFSET[OFFSET_INDEX]
+    p_example = P[P_INDEX]
+    spacing = repeat_spacing(p_example)
+    t_example = data[:, OFFSET_INDEX]
+    p_before, p_after = before[:, P_INDEX], after[:, P_INDEX]
 
-# bottom row: ACF evidence + workflow + fine print
-ax = fig.add_subplot(gs[1, 0])
-lags = np.arange(len(acf_xt)) * DT * 1e3
-ax.plot(lags, acf_xt, "k", lw=1.0)
-ax.set_xlim(0, 700)
-ax.set_xlabel("Lag (ms)")
-ax.set_ylabel("Normalized ACF")
-ax.set_title("ACF of far-offset trace (x-t):\nperiod smeared ~135-165 ms",
-             fontsize=10.5)
-for lag_ms in [135, 270, 405, 540]:
-    ax.axvline(lag_ms, color="crimson", ls=":", lw=1)
+    fig, axs = plt.subplots(2, 3, figsize=(12.2, 7.2),
+                            gridspec_kw={"height_ratios": [1.25, 1]},
+                            layout="constrained")
+    fig.suptitle(r"Attenuating water-layer multiples with $\tau$–$p$ deconvolution",
+                 fontsize=16, fontweight="bold")
+    gather, taup, filtered = axs[0]
+    acf_x, acf_p, example = axs[1]
 
-ax = fig.add_subplot(gs[1, 1])
-lags = np.arange(len(acf_p)) * DT * 1e3
-ax.plot(lags, acf_p, "seagreen", lw=1.0)
-ax.set_xlim(0, 700)
-ax.set_xlabel("Lag (ms)")
-ax.set_title("ACF of one p-trace:\nclean periodicity at dt(p)", fontsize=10.5)
-p_mid = P_AXIS[45]
-gap_ms = DT0 * np.sqrt(1 - (p_mid * VW) ** 2) * 1e3
-for k in range(1, 5):
-    ax.axvline(k * gap_ms, color="seagreen", ls=":", lw=1)
-ax.text(0.45, 0.82, f"p = {p_mid*1e3:.2f} ms/m\n" + r"$\Delta\tau(p)$ = "
-        f"{gap_ms:.0f} ms", transform=ax.transAxes, fontsize=9,
-        bbox=dict(fc="white", ec="seagreen", alpha=0.85))
+    # The positive-offset half is shown; the stack used the symmetric gather.
+    positive = OFFSET >= 0
+    plot_section(gather, data[:, positive], OFFSET[positive] / 1000, 0.6)
+    gather.axvline(x_example / 1000, color=OFFSET_COLOR, ls="--", lw=1.4)
+    gather.set(title="(a) Input gather", xlabel="Offset (km)", ylabel="Time (s)")
 
-ax = fig.add_subplot(gs[1, 2:])
-ax.axis("off")
-ax.text(0.0, 0.97,
-        "workflow and the fine print\n"
-        "---------------------------\n"
-        "x-t gather  ->  tau-p (slant stack)  ->  per-trace predictive\n"
-        "decon with gap = dt0*sqrt(1 - p^2 v_w^2)  ->  p-mute  ->  inverse\n"
-        "tau-p (the same LS machinery as the Radon demultiple figure).\n\n"
-        "1. The gap tracks the analytic period: constant per p, known from\n"
-        "   water depth - no picking on the data.\n"
-        "2. p-mute protects against steep noise beyond the reflection family\n"
-        "   (and against the ellipse tips of the water-bottom events).\n"
-        "3. Assumes the multiple generator is LOCALLY FLAT (1D): dipping\n"
-        "   water bottoms break the constant-period-per-p assumption.\n"
-        "4. Wiener assumptions (Term 1 Lec 06) still apply: stationary,\n"
-        "   minimum phase, additive white noise.\n\n"
-        "=> the tool of choice for short-period water reverberations;\n"
-        "   structural generators and long-period multiples need SRME.",
-        va="top", fontsize=10, family="monospace")
+    # Use exactly the same input-derived clip for both tau–p panels.
+    clip = np.percentile(np.abs(before), 98.5)
+    for ax, panel, title in [(taup, before, r"(b) Slant stack: $\tau$–$p$ input"),
+                             (filtered, after, "(c) After predictive deconvolution")]:
+        plot_section(ax, panel, P * 1000, clip)
+        ax.axvline(p_example * 1000, color=P_COLOR, ls="--", lw=1.4)
+        ax.set(title=title, xlabel=r"Ray parameter $p$ (ms/m)",
+               ylabel=r"Intercept time $\tau$ (s)")
+    filtered.text(0.98, 0.04, "Same gain as (b)", transform=filtered.transAxes,
+                  ha="right", color="white", fontsize=9)
 
-fig.suptitle("tau-p predictive deconvolution: organize by ray parameter, "
-             "deconvolve with the analytic period", fontsize=14)
-fig.savefig("figures/term02_lec04/term02_lec04_taup_decon.png",
-            dpi=150, bbox_inches="tight")
-print("saved term02_lec04_taup_decon.png")
+    plot_acf(acf_x, t_example, OFFSET_COLOR)
+    acf_x.set(title=f"(d) ACF at {x_example:.0f} m: uneven spacing",
+              ylabel="Normalized ACF")
+    spacings = np.diff(recorded_times(x_example)) * 1000
+    acf_x.text(0.97, 0.94, "First three arrival spacings:\n"
+               + ", ".join(f"{lag:.0f}" for lag in spacings[:3]) + " ms",
+               transform=acf_x.transAxes, ha="right", va="top", fontsize=9)
+
+    plot_acf(acf_p, p_before, P_COLOR)
+    acf_p.set_title(f"(e) ACF at {p_example * 1000:.2f} ms/m: regular spacing")
+    for order in range(1, 4):
+        lag = order * spacing * 1000
+        acf_p.axvline(lag, color=P_COLOR, alpha=0.65, ls=":", lw=1.2)
+        acf_p.text(lag, 0.96, f"{lag:.0f}", ha="center", va="top", color=P_COLOR,
+                   fontsize=9)
+    acf_p.text(0.98, 0.77, r"Gap: $\Delta\tau(p) = (2h_w/v_w)\sqrt{1 - (p v_w)^2}$",
+               transform=acf_p.transAxes, ha="right", fontsize=10,
+               bbox=dict(facecolor="white", edgecolor="none", pad=2))
+
+    # Scale both traces by the input peak so amplitude changes remain visible.
+    scale = np.max(np.abs(p_before))
+    first_repeat = 2 * spacing * 1000
+    example.axvspan(first_repeat - 21, 800, color="0.94", lw=0)
+    example.axhline(0, color="0.75", lw=0.8)
+    example.plot(TIME * 1000, p_before / scale, color="0.35", ls="--", lw=1.3,
+                 label="Before")
+    example.plot(TIME * 1000, p_after / scale, color=P_COLOR, lw=1.45, label="After")
+    example.text(spacing * 1000, 1.10, "Primary", ha="center", fontsize=9)
+    example.text(520, 1.10, "Water-layer multiples", ha="center", fontsize=9)
+    example.set(title="(f) Same $p$-trace: before and after", xlim=(40, 800),
+                ylim=(-0.87, 1.28), xticks=[100, 300, 500, 700],
+                xlabel=r"Intercept time $\tau$ (ms)", ylabel="Relative amplitude")
+    example.legend(loc="lower right", ncols=2, frameon=False, fontsize=9)
+
+    path = "figures/term02_lec04/term02_lec04_taup_decon.png"
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+    print(f"saved {path}")
+
+
+if __name__ == "__main__":
+    main()

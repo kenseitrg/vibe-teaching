@@ -1,169 +1,118 @@
-"""Figure: What the SRME convolutions do to the wavelet.
+"""SRME wavelet bookkeeping for one first-order surface multiple.
 
-With a real source signature s(t), the measured data are
-p = x0 * s (one wavelet per event). The naive prediction -p*p carries
-TWO wavelets (s*s): it is longer in time and narrower in band than the
-true multiple. Formally each convolution step must be pre-scaled by the
-SURFACE OPERATOR a(t) = -[s(t)]^-1 (an inverse-source filter):
-
-    p0 = p - a*p*p + a*a*p*p*p - ...
-
-Top: the wavelet s, its self-convolution s*s (what the naive prediction
-carries), and the Wiener inverse s^-1 (spiking filter with prewhitening).
-Middle: true multiple vs naive prediction vs corrected prediction, as
-traces: the naive one is smeared (wrong wavelet), the corrected one
-matches event-by-event.
-Bottom: amplitude spectra of the same three — the naive prediction has
-lost the high frequencies (spectrum squared); the corrected prediction
-restores them.
-
-This figure is the reason SRME output is always subtracted by an
-ADAPTIVE filter rather than directly (next section of the lecture).
+Use two copies of the same primary p0 = x0 * s, not the full data p, to
+isolate the first-order term. A primary at t0 with coefficient R produces
+one multiple at 2*t0 with coefficient -R**2 (free-surface coefficient -1).
+At that arrival the three pulses are -R**2 times s, s*s, and the effective
+wavelet -a*s*s, respectively. The surface operator a includes the minus
+sign; the corrected prediction is a*p0*p0, not -a*p0*p0.
 """
 
 import numpy as np
 import matplotlib.pyplot as plt
-from scipy.linalg import solve_toeplitz
 
-DT, TMAX = 0.004, 2.0
-REFL = [(0.40, 0.35), (1.05, 0.20)]     # (t0 [s], R)
-
-def ricker(f_dom, n, dt):
-    t = (np.arange(n) - (n - 1) / 2) * dt
-    return (1 - 2 * (np.pi * f_dom * t) ** 2) * np.exp(-(np.pi * f_dom * t) ** 2)
+DT = 0.004                          # s
+T0, R = 0.400, 0.35                 # primary time (s), reflection coefficient
+F_DOM = 26                          # Hz
+NFFT = 2049                         # odd grid: t=0 is the centre sample
+REG_FRACTION = 0.001                # fraction of peak |S|^2
 
 
-def wiener_inverse(wav, n=80, eps=0.02):
-    """Filter approximating 1/w(t) for a symmetric wavelet (prewhitened).
-
-    Desired output: a spike aligned with the wavelet centre, so the
-    cross-correlation term of the Wiener equations is the wavelet itself.
-    """
-    r = np.correlate(wav, wav, mode="full")[len(wav) - 1:]
-    r = np.concatenate([r, np.zeros(max(0, n - len(r)))])[:n]
-    rhs = np.zeros(n)
-    rhs[:len(wav)] = wav                 # phi_dx for a symmetric wavelet
-    a = solve_toeplitz(r, rhs)
-    return a / (1 + eps)
+def to_spectrum(pulse):
+    """Move the zero-lag sample to index zero before the FFT."""
+    return np.fft.rfft(np.fft.ifftshift(pulse))
 
 
-nt = int(TMAX / DT)
-t = np.arange(nt) * DT
-wav = ricker(26, 61, DT)
-inv_w = wiener_inverse(wav, n=80, eps=0.02)
-
-# spike-domain model
-def place(spikes, wav):
-    """Convolve spikes with a wavelet keeping event times (wavelet centred
-    on each spike) — avoids the half-wavelet shift of np.convolve."""
-    half = (len(wav) - 1) // 2
-    out = np.zeros(len(spikes) + len(wav))
-    for i, a in enumerate(spikes):
-        if a != 0.0:
-            out[i:i + len(wav)] += a * wav
-    return out[half:half + len(spikes)]
+def to_centered_pulse(spectrum):
+    """Return negative lags on the left and positive lags on the right."""
+    return np.fft.fftshift(np.fft.irfft(spectrum, n=NFFT))
 
 
-x0 = np.zeros(nt)
-for t0, R in REFL:
-    x0[int(round(t0 / DT))] += R
+def wavelet_terms():
+    lag = (np.arange(NFFT) - NFFT // 2) * DT
+    u = np.pi * F_DOM * lag
+    s = (1 - 2 * u**2) * np.exp(-u**2)
+    s /= np.abs(to_spectrum(s)).max()  # use one source normalization throughout
+    S = to_spectrum(s)
 
-p0 = place(x0, wav)                                 # multiple-free data
-x2 = np.convolve(x0, x0)[:nt]                       # spike square: times add,
-m_true = -place(x2, wav)                            # amplitudes multiply
-p = p0 + m_true                                     # data + order-1 multiple
-scale_true = np.abs(m_true).max()
-
-naive = -np.convolve(p, p)[:nt]                       # -p*p (two wavelets)
-# surface operator in the frequency domain: a = -[s]^-1, stabilized.
-# Use a periodically centred (zero-phase) copy of the wavelet so the
-# operator introduces no time shift.
-wav_zp = np.zeros(nt)
-half = (len(wav) - 1) // 2
-wav_zp[:half + 1] = wav[half:]        # right half from t=0
-wav_zp[-half:] = wav[:half]           # left half wrapped to negative times
-S = np.fft.rfft(wav_zp, n=nt)
-A = -np.conj(S) / (np.abs(S) ** 2 + 0.001 * np.abs(S).max() ** 2)
-P = np.fft.rfft(p)
-corrected = np.fft.irfft(P * P * A, n=nt)             # a*p*p
+    # Stabilize the negative inverse where the source spectrum is weak.
+    reg = REG_FRACTION * np.abs(S).max()**2
+    A = -np.conj(S) / (np.abs(S)**2 + reg)
+    # The grid is much longer than either pulse, so S*S gives the padded
+    # linear self-convolution. Use the SAME A in the operator and prediction.
+    S_squared = S * S
+    S_corrected = -A * S_squared       # effective wavelet; sign applied below
+    return lag, (s, to_centered_pulse(S_squared), to_centered_pulse(A)), (
+        S, S_squared, S_corrected
+    )
 
 
-def scale_match_residual(true, pred, win=(0.70, 0.92)):
-    """Residual after best scalar scaling, in a window around the 0.8 s
-    first-order multiple (isolates the wavelet-shape comparison from the
-    higher-order cross terms that p*p also legitimately predicts)."""
-    m = (t >= win[0]) & (t <= win[1])
-    alpha = np.dot(true[m], pred[m]) / np.dot(pred[m], pred[m])
-    return np.linalg.norm(true[m] - alpha * pred[m]) / np.linalg.norm(true[m]), alpha
+def main():
+    lag, top_pulses, spectra = wavelet_terms()
+    freq = np.fft.rfftfreq(NFFT, DT)
+    # One spike convolved with itself: move all three pulses to 2*t0.
+    time = 2 * T0 + lag
+    traces = [-R**2 * to_centered_pulse(spec) for spec in spectra]
+    true, naive, corrected = traces
+    for name, trace in [("Uncorrected", naive), ("Corrected", corrected)]:
+        error = np.linalg.norm(trace - true) / np.linalg.norm(true)
+        print(f"{name} relative trace error (no amplitude matching): {error:.1%}")
+
+    colors = ("#222222", "#D55E00", "#0072B2")
+    fig, axes = plt.subplots(3, 3, figsize=(11, 7.5))
+    fig.subplots_adjust(left=0.09, right=0.98, bottom=0.13, top=0.82,
+                        wspace=0.30, hspace=0.78)
+    fig.suptitle("SRME wavelet bookkeeping: one surface bounce, one source wavelet",
+                 fontsize=15, y=0.975)
+    fig.text(0.5, 0.915,
+             r"Isolate first order using two primary legs $p_0=x_0*s$: "
+             r"$t_0=0.40$ s, $R=0.35$, and $r_0=-1$.", ha="center")
+
+    # Top: the input wavelet, its self-convolution, and the signed inverse.
+    titles = (r"Source wavelet $s$", r"Two wavelets: $s*s$",
+              r"Surface operator $a\approx -[s]^{-1}$")
+    for ax, pulse, color, title in zip(axes[0], top_pulses, colors, titles):
+        ax.plot(lag * 1000, pulse, color=color, lw=1.6)
+        ax.set(xlim=(-120, 120), xlabel="Lag (ms)", title=title)
+        ax.set_xticks([-100, -50, 0, 50, 100])
+    axes[0, 0].set_ylabel("Amplitude")
+
+    # Middle: no independent rescaling; all three traces use the same axes.
+    titles = (r"True: $-x_0*x_0*s$", r"Uncorrected: $-p_0*p_0$",
+              r"Corrected: $a*p_0*p_0$")
+    amp_limit = 1.1 * np.max(np.abs(traces))
+    for j, (ax, trace, color, title) in enumerate(zip(axes[1], traces, colors, titles)):
+        ax.axvline(2 * T0, color="0.85", lw=0.8)
+        ax.plot(time, trace, color=color, lw=1.7)
+        if j:
+            ax.plot(time, true, color="0.35", lw=1.1, ls="--")
+        ax.set(xlim=(0.74, 0.86), ylim=(-amp_limit, amp_limit),
+               xlabel="Time (s)", title=title)
+        ax.set_xticks([0.75, 0.80, 0.85])
+    axes[1, 0].set_ylabel("Trace amplitude")
+
+    # Bottom: the single arrival contributes only a time shift and R**2,
+    # so the wavelet spectra are also the trace spectra divided by R**2.
+    titles = (r"One wavelet: $|S|$", r"Squared magnitude: $|S|^2$",
+              r"Near match: $|A|\,|S|^2$")
+    for j, (ax, spec, color, title) in enumerate(zip(axes[2], spectra, colors, titles)):
+        ax.plot(freq, np.abs(spec), color=color, lw=1.8)
+        if j:
+            ax.plot(freq, np.abs(spectra[0]), color="0.35", lw=1.1, ls="--")
+        ax.set(xlim=(0, 80), ylim=(0, 1.08), xlabel="Frequency (Hz)", title=title)
+    axes[2, 0].set_ylabel("Wavelet spectrum")
+
+    fig.text(0.5, 0.015,
+             "Dashed: true multiple (middle) and its wavelet spectrum (bottom). "
+             r"Source scaling: $\max |S|=1$." "\n"
+             r"Here $A=-\overline{S}/(|S|^2+0.001)$: it removes one wavelet "
+             "where the source is strong, but does not recover spectral zeros.",
+             ha="center", va="bottom", fontsize=10)
+    path = "figures/term02_lec04/term02_lec04_srme_wavelet.png"
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+    print(f"Saved {path}")
 
 
-res_naive, _ = scale_match_residual(m_true, naive)
-res_corr, _ = scale_match_residual(m_true, corrected)
-print(f"wavelet-shape mismatch, naive prediction:   {res_naive:.2f}")
-print(f"wavelet-shape mismatch, corrected operator: {res_corr:.2f}")
-
-# normalize for display only
-naive /= np.abs(naive).max() / scale_true
-corrected /= np.abs(corrected).max() / scale_true
-
-fig = plt.figure(figsize=(13.5, 9))
-gs = fig.add_gridspec(3, 3, hspace=0.5, wspace=0.32)
-
-# top row: wavelet bookkeeping
-ax = fig.add_subplot(gs[0, 0])
-ax.plot(np.arange(len(wav)) * DT * 1e3 - (len(wav) - 1) / 2 * DT * 1e3, wav, "k")
-ax.set_title("Source wavelet $s$\n(carried by the data)")
-ax.set_xlabel("Time (ms)")
-
-ax = fig.add_subplot(gs[0, 1])
-ww = np.convolve(wav, wav)
-ax.plot(np.arange(len(ww)) * DT * 1e3 - (len(ww) - 1) / 2 * DT * 1e3, ww, "crimson")
-ax.set_title("$s * s$ — what $p{*}p$ carries\n(two wavelets: smeared)")
-ax.set_xlabel("Time (ms)")
-
-ax = fig.add_subplot(gs[0, 2])
-ax.plot(np.arange(len(inv_w)) * DT * 1e3, inv_w, "seagreen")
-ax.set_title("Surface operator $a \\approx -[s]^{-1}$\n(Wiener inverse + prewhitening)")
-ax.set_xlabel("Time (ms)")
-
-# middle row: predictions vs truth
-lim = (0.55, 1.95)
-mask = (t >= lim[0]) & (t <= lim[1])
-for k, (tr, lbl, c) in enumerate([
-        (m_true, "true multiple $-x_0{*}x_0{*}s$", "k"),
-        (naive, "naive prediction $-p{*}p$", "crimson"),
-        (corrected, "corrected $a{*}p{*}p$", "seagreen")]):
-    ax = fig.add_subplot(gs[1, k])
-    ax.plot(tr[mask], t[mask], color=c, lw=1.1)
-    ax.fill_betweenx(t[mask], 0, tr[mask], where=tr[mask] > 0, color=c, alpha=0.4)
-    ax.set_title(lbl, fontsize=10.5)
-    ax.set_ylim(lim[1], lim[0])
-    ax.set_xlim(-1.2 * scale_true, 1.2 * scale_true)
-    if k == 0:
-        ax.set_ylabel("Time (s)")
-
-# bottom row: spectra
-freqs = np.fft.rfftfreq(nt, DT)
-for k, (tr, lbl, c) in enumerate([
-        (m_true, "true multiple", "k"),
-        (naive, "naive: $|S|^2$ — band lost", "crimson"),
-        (corrected, "corrected: $|S|$ restored", "seagreen")]):
-    ax = fig.add_subplot(gs[2, k])
-    spec = np.abs(np.fft.rfft(tr))
-    ax.plot(freqs, spec / spec.max(), color=c, lw=1.4)
-    ax.set_xlim(0, 80)
-    ax.set_xlabel("Frequency (Hz)")
-    ax.set_title(f"spectrum: {lbl}", fontsize=10.5)
-
-fig.suptitle("Each SRME convolution multiplies the spectrum by S(f): without the "
-             "surface operator the prediction carries the wrong wavelet",
-             fontsize=13.5)
-fig.text(0.5, 0.015,
-         "In practice s(t) is imperfectly known and the operator cannot fix "
-         "directivity/3D effects either — so the last step of SRME is never a "
-         "direct subtraction,\nbut an ADAPTIVE subtraction that estimates the "
-         "matching filter from the data (final section of the lecture).",
-         ha="center", fontsize=10, color="0.25")
-fig.savefig("figures/term02_lec04/term02_lec04_srme_wavelet.png",
-            dpi=150, bbox_inches="tight")
-print("saved term02_lec04_srme_wavelet.png")
+if __name__ == "__main__":
+    main()

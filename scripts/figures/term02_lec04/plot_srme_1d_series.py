@@ -1,138 +1,121 @@
-"""Figure: 1D SRME — the multiple series from the feedback loop.
+"""Show how two SRME corrections remove successive orders of surface multiples.
 
-For a horizontal-layered medium at zero offset, a surface multiple is
-built from primaries: travel times ADD and amplitudes MULTIPLY. The
-measured data x(t) and the multiple-free response x0(t) obey the
-feedback relation
-
-    x(t) = x0(t) - x0(t) * x(t)
-
-which rearranges to the removal series
-
-    x0(t) = x(t) + x(t)*x(t) + x(t)*x(t)*x(t) + ...
-
-The series operates on the impulse response (spikes): amplitudes of the
-series terms are products of reflection coefficients and stay bounded.
-For display, each panel is convolved with one wavelet — the wavelet
-bookkeeping of real data (each convolution adds a wavelet) is the
-subject of the NEXT figure.
-
-Panel 1: the model's primary response x0 (three reflectors).
-Panel 2: the measured data x = x0 - x0*x0 + x0*x0*x0 (feedback loop).
-Panel 3: first correction x*x — cancels first order when added to x,
-         but also changes higher-order amplitudes.
-Panel 4: convergence: partial sums of the series vs the true x0.
+In this zero-offset example, x = x0 - x0*x0 + x0*x0*x0 - ... is the
+recorded impulse response. The removal series x + x*x + x*x*x + ...
+uses only x. A centered wavelet is added *after* the spike-domain
+calculations, for display only.
 """
 
 import numpy as np
 import matplotlib.pyplot as plt
 
-DT, TMAX = 0.004, 2.5
-REFL = [(0.40, 0.35), (1.05, 0.20), (1.80, 0.15)]   # (t0 [s], R)
+DT, TMAX = 0.002, 2.50
+REFLECTORS = [(0.40, 0.35), (1.05, 0.20), (1.80, 0.15)]  # (time [s], amplitude)
 
-
-def ricker(f_dom, n, dt):
-    t = (np.arange(n) - (n - 1) / 2) * dt
-    return (1 - 2 * (np.pi * f_dom * t) ** 2) * np.exp(-(np.pi * f_dom * t) ** 2)
-
-
-NLONG = 2 * int(TMAX / DT)          # zero-padded length: no circular wraparound
+# An odd-length, zero-phase Ricker wavelet peaks at the center sample.
+wavelet_time = np.arange(-44, 45) * DT
+phase = (np.pi * 28 * wavelet_time) ** 2
+wavelet = (1 - 2 * phase) * np.exp(-phase)
+# Pad past the plot so later events can still contribute their early sidelobes.
+nt = int(round(TMAX / DT)) + 1
+t = np.arange(nt) * DT
+n = nt + len(wavelet) // 2
 
 
 def conv(a, b):
-    """Linear convolution, truncated to NLONG samples (multiples that
-    bounce beyond the record length simply leave the window)."""
-    return np.convolve(a, b)[:NLONG]
+    """Linear convolution of causal impulse responses, cropped to the record."""
+    return np.convolve(a, b)[:n]
 
 
-nt = int(TMAX / DT)
-t = np.arange(nt) * DT
-wav = ricker(28, 45, DT)
+def display_trace(spikes):
+    """Apply one wavelet without delay or panel-by-panel amplitude scaling."""
+    return np.convolve(spikes, wavelet, mode="same")[:nt]
 
-x0 = np.zeros(NLONG)
-for t0, R in REFL:
-    x0[int(round(t0 / DT))] += R
 
-# feedback construction of the data (spike domain)
-m1 = -conv(x0, x0)
-m2 = +conv(conv(x0, x0), x0)
-m3 = -conv(conv(conv(x0, x0), x0), x0)
-x = x0 + m1 + m2 + m3
+x0 = np.zeros(n)
+for time, amplitude in REFLECTORS:
+    x0[round(time / DT)] = amplitude
 
-# removal series applied to the DATA (spike domain)
-t1 = conv(x, x)
-t2 = conv(t1, x)
-sum1 = x + t1
-sum2 = x + t1 + t2
+# Synthesize x, including every feedback order that arrives in the record.
+# Each extra leg adds at least the time of the shallowest primary.
+first_sample = np.flatnonzero(x0)[0]
+x = x0.copy()
+power = x0
+for legs in range(2, (n - 1) // first_sample + 1):
+    power = conv(power, x0)
+    x += (-1) ** (legs - 1) * power
 
-def show(spikes):
-    tr = conv(spikes[:NLONG], wav)[:nt]   # convolve for display; truncate
-    return tr / 0.35
+# Corrections are made from x alone, not from the known synthetic x0.
+correction1 = conv(x, x)
+correction2 = conv(correction1, x)
+after1 = x + correction1
+after2 = after1 + correction2
 
-err0 = np.linalg.norm(x[:nt] - x0[:nt]) / np.linalg.norm(x0[:nt])
-err1 = np.linalg.norm(sum1[:nt] - x0[:nt]) / np.linalg.norm(x0[:nt])
-err2 = np.linalg.norm(sum2[:nt] - x0[:nt]) / np.linalg.norm(x0[:nt])
-print(f"relative multiple energy in data: {err0:.2f}")
-print(f"after 1 series term: {err1:.3f}; after 2: {err2:.4f}")
 
-fig, axes = plt.subplots(1, 4, figsize=(15.5, 7), sharey=True)
-panels = [
-    (axes[0], show(x0), "1. Multiple-free response $x_0$\n('the truth')", "seagreen"),
-    (axes[1], show(x), "2. Measured data $x$\n($x_0$ + surface multiples)", "k"),
-    (axes[2], show(t1), "3. First removal term\n$x * x$  (add to the data)", "crimson"),
-    (axes[3], show(sum2 - x0), "4. Residual after two terms\n$(x + x{*}x + x{*}x{*}x) - x_0$", "royalblue"),
+def relative_error(trace):
+    """Residual norm relative to the known primaries, in the plotted window."""
+    return np.linalg.norm((trace - x0)[:nt]) / np.linalg.norm(x0[:nt])
+
+
+errors = [relative_error(trace) for trace in (x, after1, after2)]
+print("Relative residual norm (input / after 1 / after 2):",
+      " / ".join(f"{err:.1%}" for err in errors))
+
+fig, axes = plt.subplots(1, 4, figsize=(12.5, 6.5), sharex=True, sharey=True)
+fig.subplots_adjust(left=0.08, right=0.98, bottom=0.17, top=0.79, wspace=0.10)
+fig.suptitle("1D SRME: adding corrections cancels surface multiples", fontsize=17, y=0.98)
+fig.text(0.5, 0.91,
+         "First-order examples disappear in panel 3; the second-order example disappears in panel 4.",
+         ha="center", fontsize=11, color="0.25")
+
+# Label selected multiples in the input at their actual event times.
+t1, t2, _ = (time for time, _ in REFLECTORS)
+examples = [
+    (2 * t1, "1st order\n0.40 + 0.40 s"),
+    (3 * t1, "2nd order\n3 × 0.40 s"),
+    (t1 + t2, "Peg-leg (1st)\n0.40 + 1.05 s"),
 ]
-for ax, tr, title, color in panels:
-    tr = tr / np.abs(tr).max() * 0.9
-    ax.plot(tr, t, color=color, lw=1.0)
-    ax.fill_betweenx(t, 0, tr, where=tr > 0, color=color, alpha=0.45)
-    ax.set_title(title, fontsize=11)
-    ax.set_xlabel("Amplitude")
-    for t0, _ in REFL:
-        ax.axhline(t0, color="0.87", lw=0.7)
-    ax.axhline(0.80, color="crimson", lw=0.5, ls=":")
-    ax.axhline(1.45, color="crimson", lw=0.5, ls=":")
-    ax.set_xlim(-0.8, 1.0)
+multiple_color = "#a94a00"
+panels = [
+    (x, "1  Recorded input\n$x$", "0.15"),
+    (correction1, "2  First correction\n$x*x$", multiple_color),
+    (after1, "3  After first addition\n$x + x*x$", "#0069a6"),
+    (after2, "4  Recovered trace\n$x + x*x + x*x*x$", "#0069a6"),
+]
+for ax, (spikes, title, color) in zip(axes, panels):
+    ax.axvline(0, color="0.76", lw=0.75)
+    for time, _ in REFLECTORS:
+        ax.axhline(time, color="0.83", lw=0.85)
+    for time, _ in examples:
+        ax.axhline(time, color=multiple_color, lw=0.85, ls=":", alpha=0.65)
+    trace = display_trace(spikes)
+    ax.fill_betweenx(t, 0, trace, where=trace >= 0, interpolate=True, color=color, alpha=0.23)
+    ax.plot(trace, t, color=color, lw=1.45)
+    ax.set_title(title, fontsize=12, pad=10)
+    ax.set_xticks([-0.2, 0, 0.2, 0.4])
+    ax.set_xlim(-0.23, 0.41)
+    ax.tick_params(labelsize=9)
 
-axes[0].set_ylabel("Two-way time (s)")
+axes[0].set_ylabel("Two-way time (s)", fontsize=11)
+axes[0].set_yticks(np.arange(0, TMAX + 0.01, 0.5))
 axes[0].set_ylim(TMAX, 0)
-axes[1].text(0.30, 0.86, "order-1\nmultiple", fontsize=8.5, color="crimson")
-axes[1].text(0.42, 1.50, "order-2", fontsize=8.5, color="crimson")
-axes[3].text(0.28, 1.0, f"relative residual\n{err0:.0%} $\\to$ {err1:.0%} "
-             f"$\\to$ {err2:.0%}", fontsize=9, color="royalblue",
-             bbox=dict(fc="white", ec="royalblue", alpha=0.85))
+for time, label in examples:
+    axes[0].text(0.62, time, label, transform=axes[0].get_yaxis_transform(),
+                 ha="left", va="center", fontsize=9, color=multiple_color,
+                 bbox=dict(fc="white", ec="none", pad=1.2))
 
-# feedback diagram inset on panel 2
-axi = axes[1].inset_axes([0.50, 0.60, 0.48, 0.30])
-axi.set_xlim(0, 10)
-axi.set_ylim(0, 6)
-axi.axis("off")
-axi.annotate("", xy=(3.2, 4.4), xytext=(1.0, 4.4),
-             arrowprops=dict(arrowstyle="->", lw=1.4))
-axi.text(2.1, 4.9, "$x_0$", fontsize=10, ha="center")
-axi.add_patch(plt.Circle((4.6, 4.4), 0.8, fc="white", ec="crimson"))
-axi.text(4.6, 4.4, "$r_0{=}{-}1$", fontsize=7, ha="center", va="center",
-         color="crimson")
-axi.annotate("", xy=(8.0, 4.4), xytext=(5.5, 4.4),
-             arrowprops=dict(arrowstyle="->", lw=1.4))
-axi.text(8.4, 4.4, "$+$", fontsize=11, ha="center", va="center")
-axi.text(8.9, 5.1, "$x$", fontsize=10)
-axi.annotate("", xy=(4.6, 1.3), xytext=(4.6, 3.5),
-             arrowprops=dict(arrowstyle="->", lw=1.4, color="crimson"))
-axi.text(5.0, 2.2, "each loop =\none more order", fontsize=7.5, color="crimson")
-axi.set_title("feedback loop", fontsize=9)
+# Overlay the known primary trace only near its events, not along the baseline.
+reference = display_trace(x0)
+axes[-1].plot(np.where(np.abs(reference) >= 0.002, reference, np.nan), t,
+              color="#007358", lw=1.5, ls="--", label="True primaries", zorder=4)
+axes[-1].legend(loc="upper right", fontsize=9)
 
-fig.suptitle("1D SRME series: multiple removal by self-convolution of the "
-             "input data", fontsize=14)
-fig.text(0.5, 0.015,
-         "The removal identity $x_0 = x + x{*}x + x{*}x{*}x + \\dots$ uses "
-         "ONLY the measured data — no velocity model, no moveout. Each term "
-         "corrects the next order but also affects higher orders (terms shown\n"
-         "after convolution with one wavelet for display; the series itself "
-         "operates on the impulse response — the wavelet problem is the next "
-         "figure).",
-         ha="center", fontsize=10, color="0.25")
-fig.tight_layout(rect=(0, 0.05, 1, 0.93))
-fig.savefig("figures/term02_lec04/term02_lec04_srme_1d_series.png",
-            dpi=150, bbox_inches="tight")
-print("saved term02_lec04_srme_1d_series.png")
+fig.supxlabel("Amplitude (shared scale)", fontsize=11, y=0.11)
+fig.text(0.5, 0.063,
+         f"Relative residual vs. true primaries: {errors[0]:.0%} (input) → "
+         f"{errors[1]:.0%} (first addition) → {errors[2]:.0%} (second addition)",
+         ha="center", fontsize=11)
+fig.text(0.5, 0.027,
+         "Corrections are computed on spikes; one centered wavelet is applied to each trace for display.",
+         ha="center", fontsize=10, color="0.35")
+fig.savefig("figures/term02_lec04/term02_lec04_srme_1d_series.png", dpi=150)

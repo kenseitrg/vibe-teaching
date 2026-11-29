@@ -1043,3 +1043,7 @@ Created `wiki/sources/warner2013_anisotropic_3d_fwi.md` from `papers/fwi/warner2
 ## [2026-11-29] figures | Term 2 Lecture 04 adaptive subtraction
 
 Rebuilt the L1/L2 comparison with identical lag support and correctly weighted residual equations. Split out the filter-length example so students can compare what short and long filters remove from the same synthetic trace. Updated the lecture notes and slide outline.
+
+## [2026-11-29] figures | Term 2 Lecture 04 2D SRME
+
+Redesigned the DRP figure around one source–receiver pair: highlight the water-bottom bounce in the MCG, sum across DRPs, and subtract the same prediction from the recorded trace. Synchronized the figure caption, slide outline and lecture-ready page.

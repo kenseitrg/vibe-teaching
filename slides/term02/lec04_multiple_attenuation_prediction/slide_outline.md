@@ -29,31 +29,31 @@
 
 ## Slide 4 — Predictive decon recap (Term 1)
 - Prediction gap $\alpha$ = water period in samples; prediction-error filter subtracts the periodic train.
-- Ideal predictor = shift + scale: primaries untouched, reverberations annihilated.
-- Works perfectly on zero-offset / small-offset traces.
+- In an ideal train, a shifted and scaled copy cancels the repeats and leaves the first arrival.
+- The vertical water period is a good starting gap at near offsets.
 - Figure: `term02_lec03_multiple_raypaths.png`
 
 ---
 
 ## Slide 5 — The flaw: period varies with angle
 - Vertical period $\Delta t_0 = 2h_w/v_w$ is measured by vertical rays only.
-- Slant path: $\Delta t(\theta) = \Delta t_0 / \cos\theta$ — at far offsets the local period stretches.
-- One constant gap cannot match a continuum of periods: the filter is wrong everywhere except one offset.
+- A slanted ray takes longer to make one round trip: $\Delta t(\theta) = \Delta t_0 / \cos\theta$.
+- At fixed offset, successive multiples arrive at different angles. Their time gaps vary even on one trace.
 - Figure: `term02_lec04_period_vs_offset.png`
 
 ---
 
 ## Slide 6 — The repair: deconvolve in tau-p
 - Tau-p organizes data by ray parameter: one angle per family per trace -> period constant along each p-trace.
-- The gap is ANALYTIC: $\Delta\tau(p) = \Delta t_0 \sqrt{1 - p^2 v_w^2}$ — computed from water depth, no picking.
-- Workflow: slant stack -> per-trace decon with gap(p) -> p-mute -> inverse transform (LS machinery of Session 1).
+- Compute the gap $\Delta\tau(p) = \Delta t_0 \sqrt{1 - (p v_w)^2}$ from water depth and velocity; fit the Wiener predictor to each $p$-trace.
+- Compare the two $\tau$–$p$ panels at the same gain: the seabed primary stays, its repeats weaken. The figure isolates deconvolution; it does not show a $p$-mute or the inverse transform.
 - Figure: `term02_lec04_taup_decon.png`
 
 ---
 
 ## Slide 7 — tau-p decon: the fine print
-- ACF evidence: far-offset trace = smeared periods; p-trace = clean peaks at the analytic lag.
-- Remaining limits: generator must be locally flat (1D); Wiener assumptions apply (stationary, min-phase).
+- The fixed-offset trace has uneven arrival spacing; the $p$-trace ACF has alternating extrema at multiples of the 124 ms gap.
+- The generator must be locally flat and the repeat pattern stable over the filter-design window. Correlated primary energy can also be affected.
 - Cannot predict peg-legs with no short period at all -> need composition, not period.
 - Figure: `term02_lec04_taup_decon.png`
 
@@ -62,30 +62,32 @@
 ## Slide 8 — SRME: the 1D building block
 - Where does a first-order surface multiple come from? From the primary, twice, glued at the surface.
 - $t_{mult} = t_1 + t_2$, $A_{mult} = -A_1 A_2$ -> convolution: $m_1 = -x_0 * x_0$, $m_2 = +x_0 * x_0 * x_0$, ...
+- In the input panel, compare the repeat at 0.80 s with the peg-leg at 1.45 s: each has two legs and one surface bounce.
 - Figure: `term02_lec04_srme_1d_series.png`
 
 ---
 
 ## Slide 9 — The feedback equation
 - The surface is a mirror: each loop convolves the total response with the primaries once more.
-- $x = x_0 - x_0 * x$ (feedback diagram; minus = $r_0 = -1$).
+- $x = x_0 - x_0 * x$ (minus sign from $r_0 = -1$).
 - Implicit: $x_0 = x + x_0 * x$. Series: $x_0 = x + x*x + x*x*x + ...$ — removal by AUTO-CONVOLUTION OF THE INPUT.
+- Follow the marked arrivals: first order disappears in panel 3, second order in panel 4. Compare the recovered trace with the dashed true primaries.
 - Figure: `term02_lec04_srme_1d_series.png`
 
 ---
 
 ## Slide 10 — Iterative SRME
 - Fixed point: $p_0^{(0)} = p$; $p_0^{(i+1)} = p - a * p_0^{(i)} * p$.
-- Each iteration strips one more order; converges geometrically ($33\% \to 15\% \to 9\% \to 5\%$).
-- Production: 2-3 iterations — most multiple energy is first order.
+- Read each row: original input − predicted multiples = cleaned trace. The pass 1 result updates the prediction in pass 2, not the trace it is subtracted from.
+- Follow the water-bottom repeats at 0.72 s and 1.08 s. Error vs. true primaries drops from 36.4% to 14.2% to 5.6%.
 - Figure: `term02_lec04_srme_iterations.png`
 
 ---
 
 ## Slide 11 — What happens to the wavelet
-- Real data carry a source wavelet: the naive prediction $-p*p$ carries TWO wavelets (squared spectrum).
-- Surface operator $a(t) = -[s(t)]^{-1}$ pre-scales every convolution so each order carries one wavelet.
-- $s(t)$ never known perfectly; no directivity, no 3D -> adaptive subtraction is ALWAYS the last step.
+- Real data carry one source wavelet per event. Convolving two legs without correcting the wavelet gives $s*s$ instead of $s$.
+- The figure uses two primary legs to isolate one first-order arrival. Compare $-p_0*p_0$ with $a*p_0*p_0$ on the same scale.
+- The stabilized surface operator $a(t) \approx -[s(t)]^{-1}$ includes the free-surface minus sign. It nearly recovers the pulse but cannot recover spectral zeros; field predictions typically need adaptive matching.
 - Figure: `term02_lec04_srme_wavelet.png`
 
 ---
@@ -101,28 +103,28 @@
 ## Slide 13 — 2D: sum over all reflection points
 - We do not know the DRP -> integrate over the whole surface:
 - $M(x_r,x_s;f) = A(f) \int P(x_r,x_k;f) P(x_k,x_s;f) dx_k$ — per frequency a MATRIX PRODUCT $M = A P P$.
-- The integrand vs. $x_k$ = multiple contribution gather (MCG); apexes mark the true reflection points.
+- Each candidate $x_k$ gives one column of the multiple contribution gather (MCG). Sum across columns at each time sample to predict one target trace, then subtract that prediction from the same recorded trace.
 - Figure: `term02_lec04_srme_2d_drp.png`
 
 ---
 
 ## Slide 14 — 2D SRME on data
-- Prediction matches the actual multiples kinematically (8% in our demo); subtraction recovers the primaries.
+- In the synthetic example, the prediction lines up with the multiple arrivals; direct subtraction weakens them while preserving the primaries.
 - Field data: complex interfering families predicted without human interpretation.
-- No subsurface model used ANYWHERE.
+- The prediction uses recorded traces, not a subsurface model.
 - Figure: `term02_lec04_real_srme_predicted.png`
 
 ---
 
 ## Slide 15 — SRME's bill 1: near offsets
-- The prediction integrates over the surface: missing data = missing prediction.
-- Near-offset gap: MCG loses its flat short legs -> shallow reverberations under-predicted (worst in shallow water).
+- For each candidate $x_k$, check both input legs: if either is missing, so is that MCG column.
+- Read rows A and B left to right: the two near-offset gaps combine into a missing band in the MCG. Here it covers the apex, so the main water-bottom multiple pulse is lost.
 - Figure: `term02_lec04_srme_requirements.png`
 
 ---
 
 ## Slide 16 — SRME's bill 2: regularity, land, internal
-- Coarse/irregular shooting -> aliasing and missing matrix columns -> prediction artifacts.
+- In row C of the preceding figure, the target shot stays, but missing shots at $x_k$ remove receiver-leg traces and their MCG columns. The main pulse survives; coarse sampling introduces false later arrivals.
 - Fixes: shot interpolation, 5D regularization, reciprocity, near-offset reconstruction (Radon extrapolation).
 - Land: ground roll/statics/amplitudes -> preprocess a COPY for prediction; statics dilemma (true surface vs. datum).
 - Internal multiples: out of scope (need other machinery).
@@ -215,5 +217,5 @@
 
 ## Slide 27 — References
 - Verschuur (2006), EET Chapters 3, 5, 6, 7; Berkhout & Verschuur (1997); Verschuur et al. (1992); Guitton & Verschuur (2004).
-- Companion derivation: SRME from the feedback diagram.
+- Companion derivation: SRME from the feedback equation.
 - Wiki: srme, multiples, adaptive_subtraction, predictive_deconvolution, wiener_filter.

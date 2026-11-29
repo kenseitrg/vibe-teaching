@@ -1,4 +1,4 @@
-# Derivation: SRME from the Feedback Diagram
+# Derivation: SRME from the Feedback Equation
 
 This document derives the surface-related multiple elimination (SRME)
 relations step by step: the feedback model, the implicit equation, the
@@ -70,9 +70,9 @@ $$
 \boxed{\; x(t) \;=\; x_0(t) \;-\; x_0(t)*x(t) \;}
 $$
 
-This is the **feedback diagram** of the lecture read as an equation:
-the output $x$ is fed back through the loop ($r_0$ + subsurface $x_0$)
-and added to the input $x_0$. (In the frequency domain it is simply
+Read this as a feedback loop: convolve the output $x$ with the subsurface
+response $x_0$, multiply by the surface coefficient $r_0 = -1$, and add
+the result to the input $x_0$. (In the frequency domain it is simply
 $X = X_0 - X_0 X = X_0(1 - X)$.)
 
 ### 2.1 Solving for the primaries — three equivalent ways
@@ -117,8 +117,9 @@ order to leading accuracy:
 - iteration 1 subtracts $a*p*p$, the first multiple estimate;
 - iteration 2 subtracts the prediction computed from the *cleaned*
   estimate, correcting the next order;
-- ... converging geometrically to $x_0$ (lecture figure: residual
-  $33\% \to 15\% \to 9\% \to 5\% \to \dots$).
+- With the exact surface operator and $|X(f)| < 1$, the estimate
+  converges geometrically to the primary response. The lecture figure
+  uses a stabilized operator (see §6).
 
 Why the iteration is preferred in practice: it never forms the higher
 auto-convolutions explicitly (which grow long and expensive), and it
@@ -271,15 +272,19 @@ beyond this course.
 
 ## 6. Worked example (the lecture figure, quantified)
 
-The figure `term02_lec04_srme_iterations.png` implements §3 exactly:
-four reflectors ($R = 0.20, 0.10, 0.08, 0.05$; $\sum|R| = 0.43 <
-\tfrac12$), 26 Hz wavelet, $A(f)$ stabilized at $\varepsilon =
-10^{-3}\max|S|^2$ with a band taper at $10\%\,|S|_{\max}$.
+The figure `term02_lec04_srme_iterations.png` shows the first two passes
+of §3 on a four-reflector model ($R = 0.30, 0.08, 0.05, 0.04$;
+$\sum|R| = 0.47 < \tfrac12$). It uses a 26 Hz wavelet and $A(f)$
+stabilized at $\varepsilon = 10^{-3}\max|S|^2$ with a band taper at
+$10\%\,|S|_{\max}$. Each pass updates the prediction, but subtracts it
+from the same recorded trace.
 
-Numbers to remember: relative primary residual per iteration
-$33\% \to 15\% \to 9\% \to 5\% \to 4\% \to 3\%$ — geometric
-convergence, one order of multiples per iteration, all of it computed
-from the data themselves.
+The relative error is $\|p_0^{(i)} - p_0\|_2 / \|p_0\|_2$, from the
+input ($i=0$) through pass 5:
+$36.4\% \to 14.2\% \to 5.6\% \to 1.9\% \to 0.9\% \to 0.9\%$.
+The error levels off because the stabilized operator is not an exact
+inverse. The true primary trace is used only to measure the error,
+not to produce the prediction.
 
 ---
 

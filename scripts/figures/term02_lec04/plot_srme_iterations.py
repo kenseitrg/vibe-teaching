@@ -1,131 +1,125 @@
-"""Figure: Iterative SRME — one multiple order per iteration.
+"""Show two 1D SRME passes as input minus predicted multiples equals result.
 
-The implicit relation p0 = p - a*p0*p can be solved by fixed-point
-iteration:
-
-    p0^(0) = p  (the data as first guess)
-    p0^(i+1) = p - a * p0^(i) * p
-
-Each iteration removes one more order of surface multiples. The figure
-shows a 4-reflectivity model (including a moderately strong water
-bottom): data p, estimates after iterations 1, 2, 3, 5, the true
-multiple-free response, and the removed-multiples estimate
-m^(i) = a * p0^(i-1) * p at iteration 3.
-
-Convergence read-out: relative residual of primaries per iteration
-(prints to stdout; annotated on the figure).
+Both passes subtract from the original trace. Only the primary estimate
+used to predict the multiples changes between passes.
 """
 
-import numpy as np
 import matplotlib.pyplot as plt
+import numpy as np
 
 DT, TMAX = 0.004, 2.6
-REFL = [(0.35, 0.20), (0.95, 0.10), (1.55, 0.08), (2.05, 0.05)]
+# A slightly stronger shallow reflector makes the second repeat visible.
+REFL = [(0.36, 0.30), (0.95, 0.08), (1.55, 0.05), (2.05, 0.04)]
+OUTPUT = "figures/term02_lec04/term02_lec04_srme_iterations.png"
 
 
 def ricker(f_dom, n, dt):
     t = (np.arange(n) - (n - 1) / 2) * dt
-    return (1 - 2 * (np.pi * f_dom * t) ** 2) * np.exp(-(np.pi * f_dom * t) ** 2)
+    q = (np.pi * f_dom * t) ** 2
+    return (1 - 2 * q) * np.exp(-q)
 
 
-nt = int(TMAX / DT)
-t = np.arange(nt) * DT
-wav = ricker(26, 61, DT)
-half = (len(wav) - 1) // 2
+def make_traces(nt):
+    """Return the data, the true primaries, and each prediction and result."""
+    # Pad beyond the displayed window so late reverberations decay before
+    # they can wrap around in the FFT convolutions.
+    nfft = 4 * nt
+    x0 = np.zeros(nfft)
+    for t0, reflectivity in REFL:
+        x0[round(t0 / DT)] += reflectivity
 
-# zero-phase wavelet spectrum (periodic centring)
-wav_zp = np.zeros(nt)
-wav_zp[:half + 1] = wav[half:]
-wav_zp[-half:] = wav[:half]
-S = np.fft.rfft(wav_zp)
-A = -np.conj(S) / (np.abs(S) ** 2 + 1e-3 * np.abs(S).max() ** 2)
-# band-limit the operator: taper to zero where the wavelet has no energy
-# (outside the usable band the deconvolution would amplify noise and the
-# fixed-point iteration would diverge — standard practice in SRME)
-A *= np.clip(np.abs(S) / (0.1 * np.abs(S).max()), 0.0, 1.0)
+    # Source signature, centred on zero lag for FFT convolution.
+    wavelet = ricker(26, 61, DT)
+    s = np.zeros(nfft)
+    lag = np.arange(len(wavelet)) - len(wavelet) // 2
+    s[lag % nfft] = wavelet
+    S = np.fft.rfft(s)
+    smax = np.abs(S).max()
+    A = -S.conj() / (np.abs(S) ** 2 + 1e-3 * smax**2)
+    A *= np.clip(np.abs(S) / (0.1 * smax), 0, 1)
+
+    # Feedback series: X = X0 / (1 + X0) includes all surface multiples.
+    X0 = np.fft.rfft(x0)
+    P = S * X0 / (1 + X0)
+    p = np.fft.irfft(P, n=nfft)
+    p0_true = np.fft.irfft(S * X0, n=nfft)
+
+    estimate = p.copy()
+    passes = []
+    for _ in range(5):
+        prediction = np.fft.irfft(A * np.fft.rfft(estimate) * P, n=nfft)
+        estimate = p - prediction
+        passes.append((prediction[:nt], estimate[:nt]))
+    return p[:nt], p0_true[:nt], passes
 
 
-def place(spikes):
-    out = np.zeros(nt)
-    for i, a in enumerate(spikes):
-        if a != 0.0:
-            lo, hi = max(0, i - half), min(nt, i + half + 1)
-            out[lo:hi] += a * wav[lo - (i - half):hi - (i - half)]
-    return out
+def draw_trace(ax, trace, time, scale, color, repeats):
+    """Use the same time and signed amplitude scales in every panel."""
+    for arrival in repeats:
+        ax.axhline(arrival, color="#AB7936", linestyle="--", lw=0.9, alpha=0.7)
+    ax.axvline(0, color="0.85", lw=0.8)
+    ax.plot(trace / scale, time, color=color, lw=1.2)
+    ax.set(xlim=(-1.1, 1.1), ylim=(TMAX, 0), xticks=[-1, 0, 1],
+           yticks=[0, *repeats, 1.5, 2, 2.5],
+           yticklabels=["0", *(f"{arrival:.2f}" for arrival in repeats), "1.5", "2", "2.5"])
+    ax.tick_params(labelsize=9, length=3)
+    for spine in ax.spines.values():
+        spine.set_color("0.72")
 
 
-# spike-domain impulse responses
-x0 = np.zeros(nt)
-for t0, R in REFL:
-    x0[int(round(t0 / DT))] += R
+def main():
+    t = np.arange(round(TMAX / DT)) * DT
+    p, p0_true, passes = make_traces(len(t))
+    estimates = [p, *(estimate for _, estimate in passes)]
+    errors = [np.linalg.norm(estimate - p0_true) / np.linalg.norm(p0_true)
+              for estimate in estimates]
+    print("Relative error vs true primaries:", ", ".join(f"{err:.1%}" for err in errors))
 
-# data with all surface multiples: X = X0 / (1 + X0) in the frequency
-# domain (spike domain, zero phase => real spectra)
-X0 = np.fft.rfft(np.roll(x0, 0))  # spikes already 'centred' at their times
-X = X0 / (1.0 + X0)
-x = np.fft.irfft(X, n=nt)          # impulse response with multiples
-p = place(x)                       # measured data (one wavelet per event)
-p0_true = place(x0)
+    scale = np.abs(p0_true).max()
+    water_bottom = round(REFL[0][0] / DT) * DT
+    repeats = [2 * water_bottom, 3 * water_bottom]
+    fig, axes = plt.subplots(2, 3, figsize=(10, 6), sharex=True, sharey=True)
+    fig.subplots_adjust(left=0.10, right=0.98, top=0.78, bottom=0.18,
+                        wspace=0.25, hspace=0.55)
+    fig.suptitle("Iterative SRME: predict, then subtract", y=0.982, fontsize=17,
+                 fontweight="bold")
+    fig.text(0.5, 0.920, "The recorded trace stays fixed; the multiple prediction is updated.",
+             ha="center", fontsize=11)
 
-# iterative SRME in the frequency domain with the surface operator
-P = np.fft.rfft(p)
-p0_est = p.copy()
-ests, mults = {}, {}
-for it in range(1, 6):
-    M = A * np.fft.rfft(p0_est) * P
-    m_it = np.fft.irfft(M, n=nt)
-    p0_est = p - m_it
-    ests[it] = p0_est.copy()
-    mults[it] = m_it
+    colors = ("#222222", "#D55E00", "#0072B2")
+    for row, ((prediction, estimate), row_axes) in enumerate(zip(passes[:2], axes), start=1):
+        seed = "p" if row == 1 else r"p_0^{(1)}"
+        result = rf"p_0^{{({row})}}"
+        labels = ("Recorded input", "Predicted multiples", "Subtraction result")
+        equations = ("$p$", rf"$m^{{({row})}} = a * {seed} * p$",
+                     rf"${result} = p - m^{{({row})}}$")
+        for ax, trace, label, equation, color in zip(row_axes, (p, prediction, estimate),
+                                                    labels, equations, colors):
+            draw_trace(ax, trace, t, scale, color, repeats)
+            box = ax.get_position()
+            center = (box.x0 + box.x1) / 2
+            fig.text(center, box.y1 + 0.054, label, ha="center", color=color, fontsize=11)
+            fig.text(center, box.y1 + 0.012, equation, ha="center", color=color, fontsize=11)
+        row_axes[0].set_ylabel("Two-way time (s)", fontsize=10)
+        left, middle, right = (ax.get_position() for ax in row_axes)
+        for x, sign in [((left.x1 + middle.x0) / 2, "−"), ((middle.x1 + right.x0) / 2, "=")]:
+            fig.text(x, (middle.y0 + middle.y1) / 2, sign, ha="center", va="center",
+                     fontsize=20, color="0.35")
+        description = "start with the recorded trace" if row == 1 else "use the pass 1 result to predict"
+        fig.text(left.x0, left.y1 + 0.097, f"Pass {row}  /  {description}",
+                 fontsize=11, fontweight="bold", color="0.20")
 
-res = {0: np.linalg.norm(p - p0_true) / np.linalg.norm(p0_true)}
-for it in range(1, 6):
-    res[it] = np.linalg.norm(ests[it] - p0_true) / np.linalg.norm(p0_true)
-print("relative residual per iteration:", {k: round(v, 3) for k, v in res.items()})
+    fig.text(0.54, 0.105, "Normalized amplitude (same scale in all panels)",
+             ha="center", fontsize=10)
+    fig.text(0.10, 0.060, "Dashed guides: first and second water-bottom multiples.",
+             fontsize=10, color="#805B2A")
+    trend = " → ".join(f"{err:.1%}" for err in errors)
+    fig.text(0.10, 0.026, f"Error vs. true primaries (input → pass 5):  {trend}",
+             fontsize=10, color="0.25")
+    fig.savefig(OUTPUT, dpi=150)
+    plt.close(fig)
+    print(f"Saved {OUTPUT}")
 
-fig, axes = plt.subplots(2, 3, figsize=(15, 8.5), sharex=True, sharey=True)
-show = [(0, 0, p, "data $p$ (all orders)", "k"),
-        (0, 1, ests[1], "iteration 1\n(order-1 removed)", "royalblue"),
-        (0, 2, ests[2], "iteration 2", "royalblue"),
-        (1, 0, ests[5], "iteration 5", "royalblue"),
-        (1, 1, p0_true, "true primaries $p_0$", "seagreen"),
-        (1, 2, mults[3], "multiples estimate\n(iteration 3)", "crimson")]
-for r, c, tr, title, color in show:
-    ax = axes[r, c]
-    trn = tr / np.abs(p0_true).max()
-    ax.plot(trn, t, color=color, lw=0.9)
-    ax.fill_betweenx(t, 0, trn, where=trn > 0, color=color, alpha=0.4)
-    ax.set_title(title, fontsize=11)
-    ax.set_ylim(TMAX, 0)
-    ax.set_xlim(-1.1, 1.3)
-    for t0, _ in REFL:
-        ax.axhline(t0, color="0.88", lw=0.7)
-    if c == 0:
-        ax.set_ylabel("Two-way time (s)")
-    if r == 1:
-        ax.set_xlabel("Amplitude")
 
-axes[0, 0].text(0.55, 1.35, "multiples:\n0.70, 1.30, 1.65,\n1.90, ...",
-                fontsize=8.5, color="crimson")
-axes[0, 0].annotate("water bottom\nmultiple", xy=(0.62, 0.70), xytext=(0.7, 0.35),
-                    fontsize=8.5, color="crimson",
-                    arrowprops=dict(arrowstyle="->", color="crimson"))
-
-err_txt = "residual: " + " $\\to$ ".join(f"{res[i]:.0%}" for i in [0, 1, 2, 5])
-axes[1, 1].text(0.05, 0.62, err_txt, fontsize=10, color="royalblue",
-                transform=axes[1, 1].transAxes,
-                bbox=dict(fc="white", ec="royalblue", alpha=0.85))
-
-fig.suptitle("Iterative SRME: $p_0^{(i+1)} = p - a * p_0^{(i)} * p$ — "
-             "each pass strips one more order of surface multiples", fontsize=14)
-fig.text(0.5, 0.015,
-         "Fully data-driven: no velocity model, no NMO, no moveout "
-         "discrimination. The only external ingredient is the source "
-         "signature, absorbed in the surface operator a(t) (previous figure) —\n"
-         "and whatever a(t) gets wrong is handled by adaptive subtraction "
-         "(final figure of the lecture).",
-         ha="center", fontsize=10, color="0.25")
-fig.tight_layout(rect=(0, 0.045, 1, 0.93))
-fig.savefig("figures/term02_lec04/term02_lec04_srme_iterations.png",
-            dpi=150, bbox_inches="tight")
-print("saved term02_lec04_srme_iterations.png")
+if __name__ == "__main__":
+    main()

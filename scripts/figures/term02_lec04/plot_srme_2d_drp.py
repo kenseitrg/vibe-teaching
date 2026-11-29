@@ -1,222 +1,206 @@
-"""Figure: SRME in 2D — every multiple is two primaries glued at a
-downward reflection point (DRP).
+"""Follow one 2D SRME prediction from raypaths to the subtraction result.
 
-For a target trace (source xs, receiver xr) each candidate DRP xk
-splits the multiple into two primary-like legs:
-    leg 1: shot at xs  -> reflection -> arrives at xk   (shot gather P)
-    leg 2: "shot" at xk -> reflection -> arrives at xr  (receiver gather)
-The multiple contribution at xk is the time-convolution of the two leg
-traces. Summing (integrating) over ALL xk gives the predicted multiple
-trace:   M(xr,xs) = -dx * sum_k P(xr,xk) * P(xk,xs)
-The per-k integrand panel is the MULTIPLE CONTRIBUTION GATHER (MCG).
+For a fixed source and receiver, each candidate downward reflection point
+(DRP) supplies one MCG column: convolve the two recorded legs and apply
+the surface operator. Sum the columns at each time to predict the target
+multiple trace, then subtract that same trace from the recorded data.
 
-Panels:
- 1. Model + raypath split for the target (xs=750 m, xr=1250 m), DRP
-    highlighted at xk=1000 m; the 'virtual source' idea.
- 2. Input shot gather at xs (primaries + surface multiples).
- 3. MCG for the target trace: each event's apex marks the surface
-    reflection point of that multiple path.
- 4. Predicted multiple (MCG sum) vs actual multiples (data - primaries)
-    for the target trace: kinematics match.
- 5. Shot gather after model-and-subtract vs the true primary gather.
-
-Physics: flat water bottom 300 m @ 1500 m/s (t_wb=0.4 s) and a deep
-reflector 1200 m (t=1.2 s, V=2100). dx = 25 m, dt = 4 ms.
+The synthetic data use a flat water bottom and a deeper reflector. The
+geometry panel follows just the first water-bottom multiple. No reflector
+parameters are used in the prediction step.
 """
 
 import numpy as np
 import matplotlib.pyplot as plt
 
 DX, NX = 25.0, 61
-X = (np.arange(NX)) * DX
+X = np.arange(NX) * DX
 DT, TMAX = 0.004, 2.6
 NT = int(TMAX / DT)
+# Pad past the latest arrivals from convolution so late events do not wrap
+# into the plotted interval. The zero-phase wavelet is centered at t = 0.
+NFFT = 4 * NT
 F_DOM = 26.0
 T_WB, V_WB = 0.40, 1500.0
 T_D, V_D = 1.20, 2100.0
 R_WB, R_D = 0.30, 0.18
-IXS, IXR = 30, 50          # target shot / receiver indices
+IXS, IXR = 30, 50
+IXK = (IXS + IXR) // 2      # specular bounce for two identical water-bottom legs
+C = 1.0 / NX                # discrete surface-integration weight in this toy model
+
+INK = "#263746"
+PREDICTION = "#926200"
+CLEANED = "#00796b"
+LEG_1, LEG_2 = "#0072b2", "#d55e00"
+HIGHLIGHT = "#f2c05c"
 
 
-def ricker(f_dom, n, dt):
-    t = (np.arange(n) - (n - 1) / 2) * dt
-    return (1 - 2 * (np.pi * f_dom * t) ** 2) * np.exp(-(np.pi * f_dom * t) ** 2)
-
-
-def hyperbolic_event(t0, v, amp, xs_positions):
-    """Sparse impulse-response matrix (nrec, nshot) for one reflector."""
-    M = np.zeros((NT, NX, NX)) // 1
-    return None
+def primary_arrival(t0, v, offset):
+    return np.sqrt(t0**2 + (offset / v)**2)
 
 
 def build_primary_matrix():
-    """P0 impulse response as (NT, nrec, nshot) spike array."""
-    P0 = np.zeros((NT, NX, NX))
-    offs = X[None, :] - X[:, None]          # (nrec, nshot) receiver - shot
-    for t0, v, R in [(T_WB, V_WB, R_WB), (T_D, V_D, R_D)]:
-        t_arr = np.sqrt(t0 ** 2 + (offs / v) ** 2)
-        idx = np.rint(t_arr / DT).astype(int)
-        valid = idx < NT
-        ridx, sidx = np.nonzero(valid)
-        P0[idx[ridx, sidx], ridx, sidx] += R
-    return P0
+    """Impulse responses indexed by (sample, receiver, source)."""
+    primaries = np.zeros((NT, NX, NX))
+    offsets = X[:, None] - X[None, :]
+    receiver, source = np.indices((NX, NX))
+    for t0, v, reflection in [(T_WB, V_WB, R_WB), (T_D, V_D, R_D)]:
+        samples = np.rint(primary_arrival(t0, v, offsets) / DT).astype(int)
+        primaries[samples, receiver, source] += reflection
+    return primaries
 
 
-wav = ricker(F_DOM, 61, DT)
-half = (len(wav) - 1) // 2
-wav_zp = np.zeros(NT)
-wav_zp[:half + 1] = wav[half:]
-wav_zp[-half:] = wav[:half]
-S = np.fft.rfft(wav_zp)
-A = -np.conj(S) / (np.abs(S) ** 2 + 1e-3 * np.abs(S).max() ** 2)
-A *= np.clip(np.abs(S) / (0.1 * np.abs(S).max()), 0.0, 1.0)
+def synthetic_data():
+    """Return recorded and primary spectra, plus the source spectrum."""
+    tau = np.arange(-30, 31) * DT
+    arg = (np.pi * F_DOM * tau)**2
+    wavelet = np.zeros(NFFT)
+    wavelet[np.arange(-30, 31)] = (1 - 2 * arg) * np.exp(-arg)
+    source_f = np.fft.rfft(wavelet)
 
-# --- impulse responses with surface multiples: per-frequency feedback ------
-P0_imp = build_primary_matrix()
-P0_f = np.fft.rfft(P0_imp, axis=0)              # (nf, nrec, nshot)
+    primary_f = np.fft.rfft(build_primary_matrix(), n=NFFT, axis=0)
+    first_order = -C * (primary_f @ primary_f)
+    second_order = -C * (first_order @ primary_f)
+    data_f = (primary_f + first_order + second_order) * source_f[:, None, None]
+    return data_f, primary_f[:, IXR, IXS] * source_f, source_f
 
-# --- explicit series construction of the data (operator physics) ----------
-# The 2D SRME operator integrates over the surface; in this discrete
-# teaching model the coupling is calibrated as C = 1/NX (the k-average),
-# which absorbs the geometrical-spreading/obliquity factors that the
-# surface operator + adaptive subtraction handle in production.
-C = 1.0 / NX
-M1_f = -C * np.einsum("fij,fjk->fik", P0_f, P0_f)
-M1 = np.fft.irfft(M1_f, n=NT, axis=0)
-M2_f = -C * np.einsum("fij,fjk->fik", np.fft.rfft(M1, axis=0), P0_f)
-M2 = np.fft.irfft(M2_f, n=NT, axis=0)
-P_imp = P0_imp + M1 + M2
 
-# data with wavelet: convolve the impulse version with the wavelet
-P = np.fft.irfft(np.fft.rfft(P_imp, axis=0) * S[:, None, None], n=NT, axis=0)
+def predict_target(data_f, source_f):
+    """Form one MCG for the selected source–receiver pair, then stack it."""
+    peak = np.abs(source_f).max()
+    surface_f = -source_f.conj() / (np.abs(source_f)**2 + 1e-3 * peak**2)
+    surface_f *= np.clip(np.abs(source_f) / (0.1 * peak), 0, 1)
+    shot_leg = data_f[:, :, IXS]        # source xs to each candidate xk
+    receiver_leg = data_f[:, IXR, :]    # each candidate xk to receiver xr
+    mcg_f = C * surface_f[:, None] * shot_leg * receiver_leg
+    mcg = np.fft.irfft(mcg_f, n=NFFT, axis=0)[:NT]
+    prediction = mcg.sum(axis=1)        # sum across xk, not across time
+    return mcg, prediction
 
-# SRME prediction from the DATA: M = A * C * P . P  (matrix product per f)
-P_f = np.fft.rfft(P, axis=0)
-M_f = np.empty_like(P_f)
-for k in range(P_f.shape[0]):
-    M_f[k] = A[k] * C * P_f[k] @ P_f[k]
-M = np.fft.irfft(M_f, n=NT, axis=0)
 
-# MCG for the target trace: integrand per k  (time, xk)
-mcg = np.fft.irfft(A[:, None] * C * P_f[:, IXR, :] * P_f[:, :, IXS],
-                   n=NT, axis=0)                # (NT, nrec=xk)
+def panel_heading(ax, title, subtitle, color=INK):
+    ax.set_title(title, fontsize=12, fontweight="bold", color=color, y=1.10, pad=0)
+    ax.text(0.5, 1.028, subtitle, transform=ax.transAxes,
+            ha="center", va="bottom", fontsize=10, color=INK)
 
-pred_trace = M[:, IXR, IXS]
-true_mult_trace = P[:, IXR, IXS] - np.fft.irfft(
-    np.fft.rfft(P0_imp, axis=0) * S[:, None, None], n=NT, axis=0)[:, IXR, IXS]
-prim_trace = P[:, IXR, IXS] - pred_trace
-p0_trace = np.fft.irfft(np.fft.rfft(P0_imp, axis=0) * S[:, None, None],
-                        n=NT, axis=0)[:, IXR, IXS]
 
-scale = lambda tr: tr / max(np.abs(tr).max(), 1e-12)
+def draw_geometry(ax):
+    xs, xk, xr = X[[IXS, IXK, IXR]]
+    depth = T_WB * V_WB / 2
+    ax.axhspan(0, depth, color="#e2f0fa")
+    ax.axhspan(depth, 375, color="#ede4d5")
+    ax.axhline(0, color=INK, lw=1.2)
+    ax.axhline(depth, color="#846b4e", lw=1.2)
+    for start, end, color, style, label in [
+        (xs, xk, LEG_1, "-", "Leg 1"), (xk, xr, LEG_2, "--", "Leg 2")
+    ]:
+        mid = (start + end) / 2
+        ax.plot([start, mid, end], [0, depth, 0], ls=style, color=color, lw=2)
+        ax.text(mid, 105, label, color=color, ha="center", fontsize=10,
+                fontweight="bold")
+    ax.plot(xs, 0, "*", color=LEG_1, ms=11)
+    ax.plot(xk, 0, "o", mfc=HIGHLIGHT, mec=INK, ms=7)
+    ax.plot(xr, 0, "v", color=LEG_2, ms=7)
+    for x, role in [(xs, "Source"), (xk, "DRP"), (xr, "Receiver")]:
+        ax.text(x, -21, role, ha="center", va="bottom", fontsize=10, color=INK)
+    ax.text(xk, 339, "Water bottom", ha="center", va="center", fontsize=10)
+    ax.set(xlim=(xs - 90, xr + 90), ylim=(375, -65),
+           xticks=[xs, xk, xr], yticks=[0, 150, 300],
+           xlabel="Surface position (m)", ylabel="Depth (m)")
+    panel_heading(ax, "1. Split a multiple at the surface", "DRP = downward reflection point")
 
-fig = plt.figure(figsize=(15.5, 9))
-gs = fig.add_gridspec(2, 3, hspace=0.42, wspace=0.3)
 
-# --- 1: model + DRP split ----------------------------------------------------
-ax = fig.add_subplot(gs[0, 0])
-ax.axhspan(0, 300, color="#cfe8ff", alpha=0.85)
-ax.axhspan(300, 1400, color="#d9c9a8", alpha=0.9)
-ax.axhline(0, color="k", lw=2)
-ax.axhline(300, color="saddlebrown", lw=2)
-ax.axhline(1200, color="dimgray", lw=2)
-xs_, xr_, xk_ = X[IXS], X[IXR], X[40]
-# leg 1: shot -> deep reflector -> DRP at surface
-ax.plot([xs_, (xs_ + xk_) / 2, xk_], [0, 1200, 0], "-", color="crimson", lw=2)
-# leg 2: virtual source at DRP -> water bottom -> receiver
-ax.plot([xk_, (xk_ + xr_) / 2, xr_], [0, 300, 0], "--", color="darkorange", lw=2)
-ax.plot(xs_, 0, "*", ms=15, color="darkorange", zorder=5)
-ax.plot(xr_, 0, "v", ms=10, color="darkgreen", zorder=5)
-ax.plot(xk_, 0, "o", ms=13, mfc="none", mec="crimson", mew=2.5, zorder=6)
-ax.annotate("DRP = virtual source", xy=(xk_, 30), xytext=(xk_ - 260, 430),
-            fontsize=10, color="crimson",
-            arrowprops=dict(arrowstyle="->", color="crimson"))
-ax.annotate("leg 1: a primary of\nthe shot gather", xy=(xs_ + 40, 900),
-            xytext=(60, 760), fontsize=9, color="crimson",
-            arrowprops=dict(arrowstyle="->", color="crimson"))
-ax.annotate("leg 2: a 'primary' from\nthe virtual source", xy=(xk_ + 130, 380),
-            xytext=(xk_ + 150, 640), fontsize=9, color="darkorange",
-            arrowprops=dict(arrowstyle="->", color="darkorange"))
-ax.set_xlabel("Lateral position (m)")
-ax.set_ylabel("Depth (m)")
-ax.set_ylim(1400, -60)
-ax.set_title("1. Split the multiple\nat its downward reflection point")
+def plot_figure(mcg, prediction, recorded):
+    cleaned = recorded - prediction
+    time = np.arange(NT) * DT
+    # Use the same rounded travel-time samples as in the synthetic traces.
+    leg_times = primary_arrival(T_WB, V_WB, X[IXK] - X[[IXS, IXR]])
+    bounce_time = DT * np.rint(leg_times / DT).sum()
 
-# --- 2: input shot gather ------------------------------------------------------
-ax = fig.add_subplot(gs[0, 1])
-v = np.percentile(np.abs(P[:, :, IXS]), 99.5)
-ax.imshow(P[:, :, IXS], extent=[X[0], X[-1], TMAX, 0], aspect="auto",
-          cmap="gray", vmin=-v, vmax=v)
-ax.set_xlabel("Receiver position (m)")
-ax.set_ylabel("Time (s)")
-ax.set_title("2. Input shot gather (xs = 750 m)\nprimaries + surface multiples")
-ax.axhline(0.4, color="royalblue", ls=":", lw=1)
-ax.axhline(0.8, color="crimson", ls=":", lw=1)
-ax.axhline(1.2, color="royalblue", ls=":", lw=1)
-ax.axhline(1.6, color="crimson", ls=":", lw=1)
-ax.text(X[-1] + 15, 0.4, "WB prim.", fontsize=8, color="royalblue", va="center")
-ax.text(X[-1] + 15, 0.8, "WB mult.", fontsize=8, color="crimson", va="center")
-ax.text(X[-1] + 15, 1.2, "deep prim.", fontsize=8, color="royalblue", va="center")
-ax.text(X[-1] + 15, 1.6, "peg-legs", fontsize=8, color="crimson", va="center")
+    fig, axes = plt.subplots(2, 3, figsize=(12.4, 8.3))
+    fig.subplots_adjust(left=0.085, right=0.975, top=0.825, bottom=0.105,
+                        hspace=0.63, wspace=0.25)
+    fig.suptitle("2D SRME: from reflection points to one cleaned trace",
+                 fontsize=19, fontweight="bold", y=0.968, color=INK)
+    fig.text(0.5, 0.911,
+             rf"Source $x_s$ = {X[IXS]:.0f} m, receiver $x_r$ = {X[IXR]:.0f} m  "
+             rf"|  Shading follows the first water-bottom multiple near {bounce_time:.2f} s",
+             ha="center", fontsize=11, color=INK)
 
-# --- 3: MCG -------------------------------------------------------------------
-ax = fig.add_subplot(gs[0, 2])
-vm = np.percentile(np.abs(mcg), 99.5)
-ax.imshow(mcg, extent=[X[0], X[-1], TMAX, 0], aspect="auto", cmap="gray",
-          vmin=-vm, vmax=vm)
-ax.set_xlabel("DRP position xk (m)")
-ax.set_ylabel("Time (s)")
-ax.set_title("3. Multiple contribution gather\nfor target trace (xs, xr)")
-ax.plot(X[40], 0.82, "o", ms=14, mfc="none", mec="crimson", mew=2.2)
-ax.annotate("apex = surface\nreflection point", xy=(X[40], 0.84),
-            xytext=(X[6], 1.3), fontsize=9, color="crimson",
-            arrowprops=dict(arrowstyle="->", color="crimson"))
+    geometry, gather, model = axes[0]
+    input_ax, minus_ax, output_ax = axes[1]
+    draw_geometry(geometry)
 
-# --- 4: predicted vs actual multiple trace ------------------------------------
-ax = fig.add_subplot(gs[1, 0])
-ax.plot(scale(pred_trace), np.arange(NT) * DT, "crimson", lw=1.0,
-        label="predicted  $-A\\, dx\\, \\sum_k P(x_r,x_k)P(x_k,x_s)$")
-ax.plot(scale(true_mult_trace), np.arange(NT) * DT, "k", lw=0.7, alpha=0.8,
-        label="actual multiples (data $-$ primaries)")
-ax.set_ylim(TMAX, 0)
-ax.set_xlim(-1.1, 1.1)
-ax.set_xlabel("Normalized amplitude")
-ax.set_ylabel("Time (s)")
-ax.set_title("4. Target trace (xr = 1250 m):\nprediction vs actual")
-ax.legend(fontsize=8, loc="lower right")
-res = np.linalg.norm(pred_trace - true_mult_trace) / np.linalg.norm(true_mult_trace)
-ax.text(0.03, 0.06, f"relative mismatch: {res:.0%}", transform=ax.transAxes,
-        fontsize=9, color="crimson",
-        bbox=dict(fc="white", ec="crimson", alpha=0.85))
+    vm = np.percentile(np.abs(mcg), 99.5)
+    gather.imshow(mcg, extent=(X[0] - DX / 2, X[-1] + DX / 2,
+                               time[-1] + DT / 2, -DT / 2),
+                  interpolation="nearest", aspect="auto", cmap="gray_r", vmin=-vm, vmax=vm)
+    gather.set(xlabel=r"Candidate DRP position $x_k$ (m)",
+               xticks=[0, 500, 1000, 1500], ylabel="Time (s)")
+    panel_heading(gather, "2. Multiple contribution gather (MCG)", "One convolved trace per candidate DRP")
 
-# --- 5: subtraction ------------------------------------------------------------
-ax = fig.add_subplot(gs[1, 1])
-after = P[:, :, IXS] - M[:, :, IXS]
-ax.imshow(after, extent=[X[0], X[-1], TMAX, 0], aspect="auto", cmap="gray",
-          vmin=-v, vmax=v)
-ax.set_xlabel("Receiver position (m)")
-ax.set_ylabel("Time (s)")
-ax.set_title("5. Shot gather after\nmodel-and-subtract")
+    # The same asinh axis on each trace expands small amplitudes near zero
+    # so the multiples are visible without normalizing the traces separately.
+    amp_limit = 1.1 * max(np.abs(trace).max() for trace in (recorded, prediction, cleaned))
+    for ax, trace, color in [
+        (model, prediction, PREDICTION), (input_ax, recorded, INK),
+        (minus_ax, prediction, PREDICTION), (output_ax, cleaned, CLEANED),
+    ]:
+        ax.axvline(0, color="0.74", lw=0.7)
+        ax.plot(trace, time, color=color, lw=1.25)
+        ax.set_xscale("asinh", linear_width=0.012)
+        ax.set(xlim=(-amp_limit, amp_limit), xticks=[-0.2, -0.02, 0, 0.02, 0.2],
+               xticklabels=["−0.2", "−0.02", "0", "0.02", "0.2"], xlabel="Amplitude (a.u.)")
+        ax.minorticks_off()
+    input_ax.set_ylabel("Time (s)")
+    panel_heading(model, "3. Predict the multiple trace", r"Sum across $x_k$ at each time", PREDICTION)
+    panel_heading(input_ax, "Recorded trace", "Primaries + multiples")
+    panel_heading(minus_ax, "Predicted multiple trace", "Same trace as panel 3", PREDICTION)
+    panel_heading(output_ax, "4. Subtraction result", "Primaries remain; multiples are weaker", CLEANED)
 
-ax = fig.add_subplot(gs[1, 2])
-true_prim_gather = np.fft.irfft(np.fft.rfft(P0_imp, axis=0) * S[:, None, None],
-                                n=NT, axis=0)[:, :, IXS]
-ax.imshow(true_prim_gather, extent=[X[0], X[-1], TMAX, 0], aspect="auto",
-          cmap="gray", vmin=-v, vmax=v)
-ax.set_xlabel("Receiver position (m)")
-ax.set_ylabel("Time (s)")
-ax.set_title("... vs true primaries\n('the truth')")
+    for ax in [gather, model, input_ax, minus_ax, output_ax]:
+        ax.axhspan(bounce_time - 0.034, bounce_time + 0.034,
+                   color=HIGHLIGHT, alpha=0.39, lw=0, zorder=1)
+        ax.set(ylim=(TMAX, 0), yticks=np.arange(0, 2.6, 0.5))
+    for ax in [model, minus_ax, output_ax]:
+        ax.tick_params(axis="y", length=0, labelleft=False)
 
-fig.suptitle("2D SRME: predict the multiple by convolving the shot gather with "
-             "the receiver gather, integrated over all downward reflection "
-             "points", fontsize=13.5)
-fig.text(0.5, 0.012,
-         "No velocity model is used anywhere: the data act as the multiple "
-         "prediction operator. The prediction matches the actual multiples "
-         "kinematically; residual amplitude/wavelet errors are the job of "
-         "adaptive subtraction.",
-         ha="center", fontsize=10, color="0.25")
-fig.savefig("figures/term02_lec04/term02_lec04_srme_2d_drp.png",
-            dpi=150, bbox_inches="tight")
-print("saved term02_lec04_srme_2d_drp.png")
-print(f"target-trace prediction mismatch: {res:.1%}")
+    gather.plot(X[IXK], bounce_time, "o", mfc=HIGHLIGHT, mec=INK, ms=6)
+    gather.annotate("DRP from panel 1", xy=(X[IXK], bounce_time), xytext=(X[IXK], 0.51),
+                    ha="center", va="bottom", color=INK, fontsize=10,
+                    arrowprops=dict(arrowstyle="-", color=INK, shrinkB=5))
+
+    # Connect the same time sample across the top row; read the bottom row
+    # left to right as recorded minus predicted equals cleaned.
+    arrow_y = gather.get_position().y1 - bounce_time / TMAX * gather.get_position().height
+    gather.annotate("", xy=(model.get_position().x0 - 0.007, arrow_y),
+                    xytext=(gather.get_position().x1 + 0.007, arrow_y),
+                    xycoords=fig.transFigure, annotation_clip=False,
+                    arrowprops=dict(arrowstyle="->", lw=1.6, color=PREDICTION))
+    for left, right, op in [(input_ax, minus_ax, "−"), (minus_ax, output_ax, "=")]:
+        gap_center = (left.get_position().x1 + right.get_position().x0) / 2
+        fig.text(gap_center, left.get_position().y0 + left.get_position().height / 2,
+                 op, ha="center", va="center", fontsize=22, color=INK)
+
+    fig.text(0.5, 0.027,
+             "All trace axes expand amplitudes near zero. This demo subtracts directly; in practice, match the prediction first.",
+             ha="center", fontsize=10, color=INK)
+    path = "figures/term02_lec04/term02_lec04_srme_2d_drp.png"
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+    print(f"saved {path}")
+
+
+def main():
+    data_f, true_primary_f, source_f = synthetic_data()
+    mcg, prediction = predict_target(data_f, source_f)
+    recorded = np.fft.irfft(data_f[:, IXR, IXS], n=NFFT)[:NT]
+    true_primary = np.fft.irfft(true_primary_f, n=NFFT)[:NT]
+    true_multiple = recorded - true_primary
+    mismatch = np.linalg.norm(true_multiple - prediction) / np.linalg.norm(true_multiple)
+    plot_figure(mcg, prediction, recorded)
+    print(f"target-trace prediction mismatch: {mismatch:.1%}")
+
+
+if __name__ == "__main__":
+    main()
