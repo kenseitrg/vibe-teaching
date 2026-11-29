@@ -2,7 +2,7 @@
 
 This document derives, step by step, the two results that Term 2 Lecture 02 states without proof: the **Fourier slice theorem**, which says that the tau-p panel is the FK spectrum read in "polar" coordinates, and the **rho filter**, the ramp response $|f|$ that must be applied to each p-trace before the adjoint (sum-back) transform can reconstruct the data. It is supplementary reading for Term 2 Lecture 02, Sections 5–8, and follows the development of Margrave (2006, §§2-63–2-73) and Yilmaz (2001, §6.3).
 
-> **Prerequisites.** The 1-D Fourier transform and convolution theorem (Term 1 Lecture 05), the 2-D Fourier transform and the FK picture of dips (Term 2 Lecture 02, §§2 and 7), the delta function and the identity $\int e^{2\pi i \xi t}\,dt = \delta(\xi)$ (see the [DFT and spectral leakage derivation](dft_and_spectral_leakage_derivation.en.md)), and the matrix transpose as an adjoint. No tomography background is assumed.
+> **Prerequisites.** The 1-D Fourier transform and convolution theorem (Term 1 Lecture 05), the 2-D Fourier transform and the FK picture of dips (Term 2 Lecture 02, §§2 and 7), the delta function and the identity $\int e^{2\pi i \xi t}\,dt = \delta(\xi)$ (see the [DFT and spectral leakage derivation](../term01_lec05/dft_and_spectral_leakage_derivation.en.md)), and the matrix transpose as an adjoint. No tomography background is assumed.
 
 ---
 

@@ -35,7 +35,7 @@ $$H(\omega) = \frac{1}{2}\Big[H(\omega) + \frac{i}{\pi}\,\mathrm{P}\!\!\int_{-\i
 
 ## Relation to lecture notes
 
-This note is the backbone of `lecture_notes/derivations/kramers_kronig_dispersion_derivation.en.md` (Term 2 Lecture 01, Section 3): the derivation document reproduces this proof step by step and then specializes it to the seismic absorption–dispersion pair.
+This note is the backbone of `lecture_notes/derivations/term02_lec01/kramers_kronig_dispersion_derivation.en.md` (Term 2 Lecture 01, Section 3): the derivation document reproduces this proof step by step and then specializes it to the seismic absorption–dispersion pair.
 
 ## Related sources
 

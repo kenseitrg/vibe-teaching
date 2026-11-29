@@ -314,7 +314,7 @@ Practical solutions:
 
 **Figure 8.** *Stacked section before (left) and after (right) FX-deconvolution. Random noise is suppressed, reflection continuity and structural detail are improved, and the amplitude character of the reflections is preserved.*
 
-> **Derivation reference.** The full derivation from the linear event model through the complex Wiener filter to the prediction-error filter is in `lecture_notes/derivations/fx_deconvolution_derivation.en.md`.
+> **Derivation reference.** The full derivation from the linear event model through the complex Wiener filter to the prediction-error filter is in `lecture_notes/derivations/term03_lec04/fx_deconvolution_derivation.en.md`.
 
 ## 7. SVD and Cadzow filtering
 
@@ -424,4 +424,4 @@ The Karhunen-Loève (KL) transform decomposes the data into uncorrelated random 
 - CGG ODT02 — denoising course (intro, median, swell noise, K-filter, linear noise, tau-P); `wiki/sources/cgg_odt02_denoise.md`.
 - Bormann & Wielandt (2013) — seismic signals and noise (NMSOP Ch. 4); `wiki/sources/bormann_wielandt_seismic_signals_noise.md`.
 - Kneppers — basic geophysics noise attenuation training; `wiki/sources/kneppers_basic_geophysics.md`.
-- Derivation: `lecture_notes/derivations/fx_deconvolution_derivation.en.md`.
+- Derivation: `lecture_notes/derivations/term03_lec04/fx_deconvolution_derivation.en.md`.

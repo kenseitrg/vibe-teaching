@@ -45,7 +45,7 @@ This logarithmic law fails for $x > e^{\pi Q_0}$ (astronomically large for $Q_0 
 
 ## Relation to lecture notes
 
-Foundation for Term 2 Lecture 01 (Absorption and Q-compensation), Section 3 (causality and velocity dispersion). The step-by-step causality → KK derivation lives in `lecture_notes/derivations/kramers_kronig_dispersion_derivation.en.md`; Futterman's logarithmic dispersion law is the basis of the "Futterman" velocity ratio used in compensation operators and compared against Wang/Kjartansson's power law.
+Foundation for Term 2 Lecture 01 (Absorption and Q-compensation), Section 3 (causality and velocity dispersion). The step-by-step causality → KK derivation lives in `lecture_notes/derivations/term02_lec01/kramers_kronig_dispersion_derivation.en.md`; Futterman's logarithmic dispersion law is the basis of the "Futterman" velocity ratio used in compensation operators and compared against Wang/Kjartansson's power law.
 
 ## Related sources
 

@@ -339,4 +339,4 @@ $$
 - Hatton, Worthington & Makin (1986), *Seismic Data Processing: Theory and
   Practice*, гл. 3.4.1 — практический выбор параметров.
 - Вики-страница по
-  [поверхностно-согласованной деконволюции](../../wiki/concepts/surface_consistent_deconvolution.md).
+  [поверхностно-согласованной деконволюции](../../../wiki/concepts/surface_consistent_deconvolution.md).

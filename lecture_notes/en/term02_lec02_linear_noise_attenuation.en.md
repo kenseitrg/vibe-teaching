@@ -445,4 +445,4 @@ The LS panel reconstructs with far fewer artifacts than the adjoint, because the
 - Marfurt, K. J., Schneider, R. V. & Mueller, M. C. (1996). Pitfalls of using conventional Radon transforms on poorly sampled data. *Geophysics*, 61(5), 1467–1482.
 - Gower, R. (2003). Optimising tau-p for noise & multiple suppression: a North Sea example. WesternGeco inTouch. `wiki/sources/gower_2003_intouch_taup.md`
 - CGG ODT02 *De-noise* course, Parts 3–4 (K-filter; linear noise removal / tau-p). `wiki/sources/cgg_odt02_denoise.md`
-- Companion derivation: [FK–tau-p connection and the rho filter](../derivations/fk_taup_connection_and_rho_filter_derivation.en.md)
+- Companion derivation: [FK–tau-p connection and the rho filter](../derivations/term02_lec02/fk_taup_connection_and_rho_filter_derivation.en.md)

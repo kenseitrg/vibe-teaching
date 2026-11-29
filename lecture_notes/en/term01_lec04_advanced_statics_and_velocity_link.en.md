@@ -205,7 +205,7 @@ $$
 
 where $N_i$ is the number of traces with source $i$. Then update receivers, offset classes, and CMP terms in turn. Each update is just an average over the appropriate traces, which is why Gauss–Seidel is natural here.
 
-Hatton reports that 4–5 sweeps are usually enough for convergence on a typical 2-D seismic profile. The step-by-step construction of the design matrix and the full Gauss–Seidel sweep are derived in `lecture_notes/derivations/gauss_seidel_residual_statics_derivation.en.md`. The result is order-dependent because the model is underdetermined for very long wavelengths, so constraints such as zero mean are applied before the Gauss–Seidel sweeps begin.
+Hatton reports that 4–5 sweeps are usually enough for convergence on a typical 2-D seismic profile. The step-by-step construction of the design matrix and the full Gauss–Seidel sweep are derived in `lecture_notes/derivations/term01_lec04/gauss_seidel_residual_statics_derivation.en.md`. The result is order-dependent because the model is underdetermined for very long wavelengths, so constraints such as zero mean are applied before the Gauss–Seidel sweeps begin.
 
 ### 3.4 Quality control
 

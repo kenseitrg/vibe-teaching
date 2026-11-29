@@ -30,7 +30,7 @@ All Python scripts run via `uv run python <script.py>`. Never use bare `python` 
 lecture_notes/
   en/term01_lec01_introduction_to_seismic_processing.en.md  # English
   ru/term01_lec01_introduction_to_seismic_processing.ru.md  # Russian translation
-  derivations/wiener_deconvolution_derivation.en.md          # Step-by-step math
+  derivations/term01_lec06/wiener_deconvolution_derivation.en.md          # Step-by-step math
 scripts/figures/termXX_lecYY/plot_<concept>.py              # Self-contained matplotlib
 figures/termXX_lecYY/termXX_lecYY_<concept>.png             # Output PNG
 slides/termXX/lecYY_<topic>/slide_outline.md                # Slide plan

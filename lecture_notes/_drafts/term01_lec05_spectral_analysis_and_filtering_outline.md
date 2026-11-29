@@ -193,7 +193,7 @@ By the end of this lecture students should be able to:
 
 ## Derivation documents needed
 
-- A short derivation covering DFT periodicity, real-signal symmetry, and why finite windowing causes spectral leakage (convolution with a sinc function). Suggested file: `lecture_notes/derivations/dft_and_spectral_leakage_derivation.en.md`.
+- A short derivation covering DFT periodicity, real-signal symmetry, and why finite windowing causes spectral leakage (convolution with a sinc function). Suggested file: `lecture_notes/derivations/term01_lec05/dft_and_spectral_leakage_derivation.en.md`.
 
 ## Resolved questions
 

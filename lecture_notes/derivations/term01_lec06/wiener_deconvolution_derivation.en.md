@@ -448,7 +448,7 @@ $$
 
 - Section 5 of the lecture notes (`term01_lec06`) shows the equations in the
   context of the full deconvolution workflow.
-- The wiki page on the [Wiener filter](../../wiki/concepts/wiener_filter.md)
+- The wiki page on the [Wiener filter](../../../wiki/concepts/wiener_filter.md)
   summarises the practical aspects.
 - The script `scripts/figures/term01_lec07/demo_wiener_matrix.py` builds and
   visualises the Toeplitz matrix.

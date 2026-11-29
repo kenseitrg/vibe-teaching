@@ -95,7 +95,7 @@ $$
 m = (G^T G)^{-1} G^T d.
 $$ {#eq:ls-solution}
 
-A step-by-step derivation of this system — from the four-factor model through autocorrelations, logarithms, and least-squares minimization — is given in `lecture_notes/derivations/surface_consistent_deconvolution_derivation.en.md`.
+A step-by-step derivation of this system — from the four-factor model through autocorrelations, logarithms, and least-squares minimization — is given in `lecture_notes/derivations/term01_lec07/surface_consistent_deconvolution_derivation.en.md`.
 
 Because $G$ is sparse and structured, the normal matrix $G^T G$ has a block structure that can be exploited for efficiency. In practice:
 

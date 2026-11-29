@@ -69,8 +69,8 @@ A deeper look at the near-surface–velocity link: how first-break picks and div
 - Rendered PDF: `lecture_notes/en/term03_lec02_statics_and_velocity_modeling.en.pdf`
 - Russian notes: `lecture_notes/ru/term03_lec02_statics_and_velocity_modeling.ru.md`
 - Rendered PDF: `lecture_notes/ru/term03_lec02_statics_and_velocity_modeling.ru.pdf`
-- Derivation (tomography): `lecture_notes/derivations/tomographic_system_derivation.en.md`
-- Russian derivation: `lecture_notes/derivations/tomographic_system_derivation.ru.md`
+- Derivation (tomography): `lecture_notes/derivations/term03_lec02/tomographic_system_derivation.en.md`
+- Russian derivation: `lecture_notes/derivations/term03_lec02/tomographic_system_derivation.ru.md`
 - Exercises: `exercises/term03_lec02_statics_and_velocity_modeling.md`
 - Slide outline: `slides/term03/lec02_statics_and_velocity_modeling/slide_outline.md`
 - Starter deck: `slides/term03/lec02_statics_and_velocity_modeling/lec02_statics_and_velocity_modeling.pptx`

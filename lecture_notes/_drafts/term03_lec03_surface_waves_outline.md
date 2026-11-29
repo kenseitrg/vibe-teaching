@@ -200,7 +200,7 @@ Optional (if scope allows): the two surface-wave-related papers in `papers/noise
 
 ## Derivation documents needed
 
-1. `lecture_notes/derivations/surface_wave_dispersion_and_multimodality_derivation.en.md`
+1. `lecture_notes/derivations/term03_lec03/surface_wave_dispersion_and_multimodality_derivation.en.md`
    - Rayleigh wave in a homogeneous elastic half-space: elastic wave equation, boundary conditions at the free surface, derivation of the Rayleigh equation, relation $V_R < V_s < V_p$ and $V_R \approx 0.92\,V_s$.
    - Phase velocity and group velocity: derivation from superposition of two close-frequency waves, group velocity as envelope velocity.
    - Layered-medium dispersion: physical origin (depth-dependent sampling), dispersion relation as eigenvalue problem, conceptual Thomson-Haskell propagator matrix.

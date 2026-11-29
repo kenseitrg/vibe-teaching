@@ -335,5 +335,5 @@ There is no silver bullet: internal multiples need their own machinery (beyond t
 - Verschuur, D. J., Berkhout, A. J. & Wapenaar, C. P. A. (1992). Adaptive surface-related multiple elimination. *Geophysics*, 57(9), 1166–1177.
 - Guitton, A. & Verschuur, D. J. (2004). Adaptive subtraction of multiples using the L1-norm. *Geophysical Prospecting*, 52, 27–38.
 - Hampson, D. (1986) — Session 1's Radon workflow; the inverse-transform machinery shared by both lectures.
-- Companion derivation: [SRME from the feedback equation — series, iteration and the surface operator](../derivations/srme_feedback_derivation.en.md)
+- Companion derivation: [SRME from the feedback equation — series, iteration and the surface operator](../derivations/term02_lec04/srme_feedback_derivation.en.md)
 - Wiki concepts: [SRME](../../wiki/concepts/srme.md), [Multiples](../../wiki/concepts/multiples.md), [Adaptive subtraction](../../wiki/concepts/adaptive_subtraction.md), [Predictive deconvolution](../../wiki/concepts/predictive_deconvolution.md), [Wiener filter](../../wiki/concepts/wiener_filter.md)

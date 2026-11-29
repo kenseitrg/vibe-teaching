@@ -245,3 +245,5 @@ This wiki is a persistent, compounding knowledge base for the undergraduate seis
 - Source summary pages should link to every concept they inform.
 - Concept pages should list sources in their frontmatter.
 - Update this index whenever a new page is added or a status changes.
+
+Derivation documents are organized by lecture under `lecture_notes/derivations/termXX_lecYY/`.

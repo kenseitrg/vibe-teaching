@@ -47,7 +47,7 @@ In a **homogeneous half-space** (uniform material to infinite depth), the Raylei
 
 Because the velocity is a fixed fraction of $V_s$ and does not depend on frequency, the Rayleigh wave on a homogeneous half-space is **non-dispersive**: all frequency components travel at the same speed.
 
-> **Note.** The elliptical particle motion is a direct consequence of the P-SV coupling at the free surface. The 90° phase shift between the horizontal and vertical components (visible in the derivation as the factor of $i$ connecting P and S amplitudes) is what makes the motion elliptical rather than linear. See `lecture_notes/derivations/surface_wave_dispersion_and_multimodality_derivation.en.md` for the full derivation.
+> **Note.** The elliptical particle motion is a direct consequence of the P-SV coupling at the free surface. The 90° phase shift between the horizontal and vertical components (visible in the derivation as the factor of $i$ connecting P and S amplitudes) is what makes the motion elliptical rather than linear. See `lecture_notes/derivations/term03_lec03/surface_wave_dispersion_and_multimodality_derivation.en.md` for the full derivation.
 
 ### 1.2 Love waves
 
@@ -162,7 +162,7 @@ with penetration depth scaling roughly with $\lambda$. For a 10 Hz Rayleigh wave
 
 **Figure 4.** *Dispersion curve for a two-layer model. Phase velocity $c(f)$ decreases from the half-space Rayleigh velocity $V_{R,2}$ at low frequencies toward the shallow-layer velocity $V_{R,1}$ at high frequencies. The transition encodes the layer thickness.*
 
-> **Derivation reference.** The formal derivation of the Rayleigh equation, the dispersion relation for a layered medium, and the two-layer numerical example are given in `lecture_notes/derivations/surface_wave_dispersion_and_multimodality_derivation.en.md` §§2–4.
+> **Derivation reference.** The formal derivation of the Rayleigh equation, the dispersion relation for a layered medium, and the two-layer numerical example are given in `lecture_notes/derivations/term03_lec03/surface_wave_dispersion_and_multimodality_derivation.en.md` §§2–4.
 
 ## 4. Multimodality
 
@@ -201,7 +201,7 @@ Misidentified curves can produce large errors in the inverted $V_s$ profile. Ana
 
 **Figure 5.** *Multimodal dispersion and depth sensitivity. Top: phase velocity versus frequency showing the fundamental mode and higher overtones with asymptotic velocities. Bottom: mode eigenfunctions (oscillations versus depth) — the fundamental mode has the simplest depth dependence, while higher modes have progressively more zero crossings.*
 
-> **Derivation reference.** The mathematical origin of modes as discrete roots of the layered dispersion relation is derived in `lecture_notes/derivations/surface_wave_dispersion_and_multimodality_derivation.en.md` §§4–5.
+> **Derivation reference.** The mathematical origin of modes as discrete roots of the layered dispersion relation is derived in `lecture_notes/derivations/term03_lec03/surface_wave_dispersion_and_multimodality_derivation.en.md` §§4–5.
 
 ## 5. Why conventional attenuation fails
 
@@ -272,7 +272,7 @@ The result is a high-resolution dispersion image where each mode appears as a na
 
 > **Why is this sharper than conventional stacking?** Conventional stacking (§6.2–6.3) measures how much energy the steering vector captures. MUSIC measures how much energy it *does not* capture — specifically, how much it leaks into the noise subspace. Because the noise subspace is typically well separated from the signal subspace, this "leakage test" is a much more sensitive discriminator than direct stacking.
 
-> **Full derivation.** The mathematical chain — from conventional beamforming output, through the minimum-variance beamformer, to the eigenanalysis that yields the signal/noise split and the MUSIC formula — is given in `lecture_notes/derivations/fk_music_beamforming_derivation.en.md`.
+> **Full derivation.** The mathematical chain — from conventional beamforming output, through the minimum-variance beamformer, to the eigenanalysis that yields the signal/noise split and the MUSIC formula — is given in `lecture_notes/derivations/term03_lec03/fk_music_beamforming_derivation.en.md`.
 
 ### 6.5 Picking dispersion curves
 
@@ -310,7 +310,7 @@ The dispersion curve is a set of observed phase velocities at discrete frequenci
 
 ### 7.2 Forward problem
 
-Given a stack of homogeneous, isotropic layers, the modal phase velocities are found by solving an eigenvalue problem for each frequency. This involves matching boundary conditions (displacement and stress continuity) at each interface and the free surface. The result is a set of theoretical dispersion curves, one per mode. The algebra is handled by the Thomson-Haskell propagator matrix or finite-element equivalents; the conceptual framework is derived in `lecture_notes/derivations/surface_wave_dispersion_and_multimodality_derivation.en.md` §4.
+Given a stack of homogeneous, isotropic layers, the modal phase velocities are found by solving an eigenvalue problem for each frequency. This involves matching boundary conditions (displacement and stress continuity) at each interface and the free surface. The result is a set of theoretical dispersion curves, one per mode. The algebra is handled by the Thomson-Haskell propagator matrix or finite-element equivalents; the conceptual framework is derived in `lecture_notes/derivations/term03_lec03/surface_wave_dispersion_and_multimodality_derivation.en.md` §4.
 
 ### 7.3 Inverse problem and regularization
 
@@ -442,5 +442,5 @@ The filter length is a regularization choice: it controls how aggressively the a
 - Mi et al. (2016) — dispersion energy analysis with finite-difference modeling, LVL effects; `wiki/sources/mi_surface_waves_dispersion_energy.md`.
 - Datta (2018) — f-k-MUSIC method, comparison with slant-stack and UC-diagram; `wiki/sources/datta_2018.md`.
 - Ivanov et al. (2017) — HRLRT with MASW; `wiki/sources/ivanov_hrlrt_masw.md`.
-- Derivation: `lecture_notes/derivations/surface_wave_dispersion_and_multimodality_derivation.en.md`.
-- Derivation: `lecture_notes/derivations/fk_music_beamforming_derivation.en.md`.
+- Derivation: `lecture_notes/derivations/term03_lec03/surface_wave_dispersion_and_multimodality_derivation.en.md`.
+- Derivation: `lecture_notes/derivations/term03_lec03/fk_music_beamforming_derivation.en.md`.

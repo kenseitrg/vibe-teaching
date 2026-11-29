@@ -93,7 +93,7 @@ A longer record gives finer frequency resolution.
 - **DC and Nyquist**: bin $0$ is the zero-frequency (DC) component; bin $N/2$ is the Nyquist frequency $f_N = 1/(2\Delta t)$.
 - **FFT**: the fast Fourier transform is not a different transform; it is simply a fast algorithm for computing the DFT.
 
-The step-by-step derivation of DFT periodicity and spectral leakage is given in `lecture_notes/derivations/dft_and_spectral_leakage_derivation.en.md`.
+The step-by-step derivation of DFT periodicity and spectral leakage is given in `lecture_notes/derivations/term01_lec05/dft_and_spectral_leakage_derivation.en.md`.
 
 ![](figures/term01_lec05/term01_lec05_fourier_pairs.png){width=90%}
 
@@ -301,4 +301,4 @@ Because high frequencies are attenuated more rapidly than low frequencies as the
 - Hatton, Worthington & Makin (1986), *Seismic Data Processing: Theory and Practice*, Ch. 2.2–2.5, 2.9 — Fourier theory, DFT, aliasing, filtering, and spectral analysis.
 - Margrave (2006), *Methods of Seismic Data Processing*, Ch. 2 — convolution, Fourier transforms, DFT, sampling, filtering, and spectral estimation.
 - Yilmaz, *Practical Seismic Data Analysis*, Ch. 1.2–1.3.1 — sampled time series, aliasing, and Fourier amplitude spectrum.
-- Step-by-step derivation: `lecture_notes/derivations/dft_and_spectral_leakage_derivation.en.md`.
+- Step-by-step derivation: `lecture_notes/derivations/term01_lec05/dft_and_spectral_leakage_derivation.en.md`.

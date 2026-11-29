@@ -109,7 +109,7 @@ $$
 - Rendered PDF: `lecture_notes/en/term01_lec07_surface_consistent_deconvolution.en.pdf`
 - Russian notes: `lecture_notes/ru/term01_lec07_surface_consistent_deconvolution.ru.md`
 - Rendered PDF (RU): `lecture_notes/ru/term01_lec07_surface_consistent_deconvolution.ru.pdf`
-- Derivation: `lecture_notes/derivations/surface_consistent_deconvolution_derivation.en.md`
+- Derivation: `lecture_notes/derivations/term01_lec07/surface_consistent_deconvolution_derivation.en.md`
 - Exercises: `exercises/term01_lec07_surface_consistent_deconvolution.md`
 - Slide outline: `slides/term01/lec07_surface_consistent_deconvolution/slide_outline.md`
 - Starter deck: `slides/term01/lec07_surface_consistent_deconvolution/lec07_surface_consistent_deconvolution.pptx`

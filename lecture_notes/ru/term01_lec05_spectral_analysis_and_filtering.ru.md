@@ -95,7 +95,7 @@ $$
 - **Постоянная составляющая и частота Найквиста**: бин $0$ — это постоянная (DC) составляющая; бин $N/2$ — частота Найквиста $f_N = 1/(2\Delta t)$.
 - **БПФ**: быстрое преобразование Фурье — это не отдельное преобразование, а просто быстрый алгоритм вычисления ДПФ.
 
-Пошаговый вывод периодичности ДПФ и утечки спектра приведён в `lecture_notes/derivations/dft_and_spectral_leakage_derivation.ru.md`.
+Пошаговый вывод периодичности ДПФ и утечки спектра приведён в `lecture_notes/derivations/term01_lec05/dft_and_spectral_leakage_derivation.ru.md`.
 
 ![](figures/term01_lec05/term01_lec05_fourier_pairs.png){width=90%}
 

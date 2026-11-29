@@ -126,7 +126,7 @@ $$
 \delta \mathbf{t} = L \, \delta \mathbf{s} .
 $$
 
-Here $L$ is the **ray-path length matrix** (*матрица длин лучей*), $\delta \mathbf{t}$ is the vector of observed minus predicted traveltimes, and $\delta \mathbf{s}$ is the vector of unknown slowness perturbations. This is the linearized tomographic system; a detailed derivation is given in `lecture_notes/derivations/tomographic_system_derivation.en.md`.
+Here $L$ is the **ray-path length matrix** (*матрица длин лучей*), $\delta \mathbf{t}$ is the vector of observed minus predicted traveltimes, and $\delta \mathbf{s}$ is the vector of unknown slowness perturbations. This is the linearized tomographic system; a detailed derivation is given in `lecture_notes/derivations/term03_lec02/tomographic_system_derivation.en.md`.
 
 Because the problem is usually underdetermined and ill-posed, we solve it with regularized least squares:
 
@@ -196,7 +196,7 @@ $$
 V_\text{marg}^2 = \left. \frac{dx^2}{d(t^2)} \right|_{x \to 0} .
 $$
 
-A step-by-step derivation of the equivalent form $V_\text{marg}^2 = 1/[t_0 \, t''(0)]$ is given in `lecture_notes/derivations/marginal_effective_velocity_derivation.en.md`.
+A step-by-step derivation of the equivalent form $V_\text{marg}^2 = 1/[t_0 \, t''(0)]$ is given in `lecture_notes/derivations/term03_lec02/marginal_effective_velocity_derivation.en.md`.
 
 For a purely hyperbolic event this is exactly the NMO velocity. For a real event with non-hyperbolic moveout (e.g., from anisotropy or from a complex near surface), the marginal effective velocity is the local slope at zero offset. It is the velocity that would be measured with very short offsets and is often the target of velocity analysis near the well location.
 
@@ -337,4 +337,4 @@ Residual statics and near-surface velocity errors can look similar on a CMP gath
 - Jones (2012) — near-surface anomalies in prestack depth migration; `wiki/sources/jones_2012_incorporating_near_surface_velocity_anomalies.md`.
 - Noble (2020) — datums and replacement velocity; `wiki/sources/noble_2020_whats_the_datum.md`.
 - Velocity artefacts — near-surface velocity errors and structural artifacts; `wiki/sources/velocity_artefacts.md`.
-- Tomographic system derivation: `lecture_notes/derivations/tomographic_system_derivation.en.md`.
+- Tomographic system derivation: `lecture_notes/derivations/term03_lec02/tomographic_system_derivation.en.md`.

@@ -43,7 +43,7 @@ $$
 \tau(z) = \int_0^z \frac{dz'}{v(z')}, \qquad z(\tau) = \int_0^\tau v(\tau') \, d\tau'.
 $$
 
-For a simple linear gradient $v(z) = v_0 + k z$, the vertical traveltime is $t = (1/k)\,\ln(v/v_0)$; equivalently, depth grows exponentially with traveltime. A step-by-step derivation is given in `lecture_notes/derivations/linear_gradient_traveltime.en.md`.
+For a simple linear gradient $v(z) = v_0 + k z$, the vertical traveltime is $t = (1/k)\,\ln(v/v_0)$; equivalently, depth grows exponentially with traveltime. A step-by-step derivation is given in `lecture_notes/derivations/term01_lec03/linear_gradient_traveltime.en.md`.
 
 Using $\tau$, the velocity averages become continuous integrals rather than layer sums.
 
@@ -449,7 +449,7 @@ $$
 
 where $t_i$ is the **intercept time** and $Z_1$ is the weathering-layer thickness. The critical distance is $X_c = Z_1 \tan(i_c)$. When $V_1 \ll V_2$, the delay time becomes a good approximation to the vertical traveltime through the weathering layer.
 
-A full derivation of the delay-time formula from the refracted ray geometry, together with the linear system solved by delay-time methods, is given in `lecture_notes/derivations/refraction_delay_time_linear_system.en.md`.
+A full derivation of the delay-time formula from the refracted ray geometry, together with the linear system solved by delay-time methods, is given in `lecture_notes/derivations/term01_lec03/refraction_delay_time_linear_system.en.md`.
 
 Important classical methods include:
 

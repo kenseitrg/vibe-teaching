@@ -579,4 +579,4 @@ Final practicalities:
 - Quan, Y. & Harris, J. M. (1997). Seismic attenuation tomography using the frequency shift method. *Geophysics*, 62(3), 895–905.
 - Cheng, P. & Margrave, G. F. (2012, 2013). Estimation of Q / Comparison of Q-estimation methods: an update. CREWES Research Reports. `wiki/sources/cheng_margrave_2012_2013_q_estimation.md`
 - Hargreaves, N. D. & Calvert, A. J. (1991). Inverse Q filtering by Fourier transform. *Geophysics*, 56(4), 519–527.
-- Companion derivation: [Kramers–Kronig relations and velocity dispersion](../derivations/kramers_kronig_dispersion_derivation.en.md)
+- Companion derivation: [Kramers–Kronig relations and velocity dispersion](../derivations/term02_lec01/kramers_kronig_dispersion_derivation.en.md)

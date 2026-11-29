@@ -117,8 +117,8 @@ $$
 - Rendered PDF: `lecture_notes/en/term01_lec06_single_channel_deconvolution.en.pdf`
 - Russian notes: `lecture_notes/ru/term01_lec06_single_channel_deconvolution.ru.md`
 - Rendered PDF (RU): `lecture_notes/ru/term01_lec06_single_channel_deconvolution.ru.pdf`
-- Derivation (Wiener): `lecture_notes/derivations/wiener_deconvolution_derivation.en.md`
-- Derivation (PEF Z-transform): `lecture_notes/derivations/pef_ztransform_derivation.en.md`
+- Derivation (Wiener): `lecture_notes/derivations/term01_lec06/wiener_deconvolution_derivation.en.md`
+- Derivation (PEF Z-transform): `lecture_notes/derivations/term01_lec06/pef_ztransform_derivation.en.md`
 - Exercises: `exercises/term01_lec06_single_channel_deconvolution.md`
 - Slide outline: `slides/term01/lec06_single_channel_deconvolution/slide_outline.md`
 - Starter deck: `slides/term01/lec06_single_channel_deconvolution/lec06_single_channel_deconvolution.pptx`

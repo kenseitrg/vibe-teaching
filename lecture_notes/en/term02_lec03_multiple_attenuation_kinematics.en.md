@@ -291,5 +291,5 @@ The scorecard's last line is the setup for Session 2: what if, instead of *filte
 - Maeland, E. (1998). Focusing aspects of the parabolic Radon transform. *Geophysics*, 63(5), 1708–1715. `wiki/sources/maeland_1998_parabolic_radon.md`
 - Herrmann, P., Mojesky, T., Magesan, M. & Hugonnet, P. (2000). De-aliased, high-resolution Radon transforms. *SEG Expanded Abstracts*. (LS vs. high-resolution comparison.)
 - Trad, D. (2002). Interpolation and multiple attenuation with the high-resolution Radon transform. `wiki/sources/trad2002_radon_interpolation.md`
-- Companion derivation: [High-resolution Radon transform — from least squares to sparsity](../derivations/highres_radon_derivation.en.md)
+- Companion derivation: [High-resolution Radon transform — from least squares to sparsity](../derivations/term02_lec03/highres_radon_derivation.en.md)
 - Wiki concepts: [Multiples](../../wiki/concepts/multiples.md), [Radon transform](../../wiki/concepts/radon_transform.md), [Normal moveout](../../wiki/concepts/normal_moveout.md)

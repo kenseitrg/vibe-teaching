@@ -60,8 +60,8 @@ The second half of the kinematics/statics lecture: layer replacement, residual s
 
 - English notes: `lecture_notes/en/term01_lec04_advanced_statics_and_velocity_link.en.md`
 - Rendered PDF: `lecture_notes/en/term01_lec04_advanced_statics_and_velocity_link.en.pdf`
-- Derivation (Gauss–Seidel): `lecture_notes/derivations/gauss_seidel_residual_statics_derivation.en.md`
-- Rendered derivation PDF: `lecture_notes/derivations/gauss_seidel_residual_statics_derivation.en.pdf`
+- Derivation (Gauss–Seidel): `lecture_notes/derivations/term01_lec04/gauss_seidel_residual_statics_derivation.en.md`
+- Rendered derivation PDF: `lecture_notes/derivations/term01_lec04/gauss_seidel_residual_statics_derivation.en.pdf`
 - Exercises: `exercises/term01_lec04_advanced_statics_and_velocity_link.md`
 - Slide outline: `slides/term01/lec03_advanced_statics_and_velocity_link/slide_outline.md`
 - Starter deck: `slides/term01/lec03_advanced_statics_and_velocity_link/lec03_advanced_statics_and_velocity_link.pptx`

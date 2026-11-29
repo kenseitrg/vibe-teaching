@@ -86,7 +86,7 @@ Create an outline file `lecture_notes/_drafts/termXX_lecYY_<topic>_outline.md` w
 - List of key equations (if any).
 - For each key equation, decide whether to:
   - Include it directly in the lecture notes (brief, conceptual derivation).
-  - Create a separate derivation document in `lecture_notes/derivations/` (step-by-step, full mathematical detail).
+  - Create a separate derivation document in `lecture_notes/derivations/termXX_lecYY/` (step-by-step, full mathematical detail).
 - Links to relevant `wiki/concepts/` pages.
 
 Review and adjust this outline with the instructor before writing prose.
@@ -195,7 +195,7 @@ git commit -m "Add Term X Lecture Y: <topic>"
 | Slide deck | `slides/termXX/lecYY_<topic>/lecYY_<topic>.pptx` | `slides/term01/lec05_velocity_analysis/lec05_velocity_analysis.pptx` |
 | Exercises | `exercises/termXX_lecYY_<topic>.md` | `exercises/term01_lec05_velocity_analysis.md` |
 | Wiki lecture-ready page | `wiki/lecture_ready/termXX_lecYY_<topic>.md` | `wiki/lecture_ready/term01_lec05_velocity_analysis.md` |
-| Derivation document | `lecture_notes/derivations/<topic>_derivation.en.md` | `lecture_notes/derivations/wiener_deconvolution_derivation.en.md` |
+| Derivation document | `lecture_notes/derivations/termXX_lecYY/<topic>_derivation.en.md` | `lecture_notes/derivations/term01_lec06/wiener_deconvolution_derivation.en.md` |
 
 ---
 
@@ -266,7 +266,7 @@ Replace internet images with self-generated PNGs in Step 5. Keep a list of repla
 If a topic depends on a key equation whose derivation is too detailed for the main notes (e.g., Wiener deconvolution normal equations):
 
 1. State the equation and its meaning in the lecture notes.
-2. Create a separate derivation document in `lecture_notes/derivations/<topic>_derivation.en.md`.
+2. Create a separate derivation document in `lecture_notes/derivations/termXX_lecYY/<topic>_derivation.en.md`.
 3. Include the full step-by-step derivation, starting from the convolutional model.
 4. Translate the derivation document to Russian if students are expected to read it in Russian.
 5. Link to it from the lecture notes and optionally from the wiki concept page.

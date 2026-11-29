@@ -123,7 +123,7 @@ By the end of this lecture students should be able to:
 - **Why it works**: signal (linear/curved events with consistent moveout) is spatially predictable; random noise is not.
 - **Key limitation — constant dip**: the PEF assumes all events in the analysis window have the same dip. If dips vary, the filter cannot predict all events and signal leaks into the residual. Solutions: short spatial windows, flatten data first (NMO), or time-varying windows.
 - Extensions: F-X interpolation, F-X regularization, multi-window adaptive approaches.
-- Derivation reference: `lecture_notes/derivations/fx_deconvolution_derivation.en.md` — full derivation from the linear event model through the complex Wiener filter to the prediction-error filter.
+- Derivation reference: `lecture_notes/derivations/term03_lec04/fx_deconvolution_derivation.en.md` — full derivation from the linear event model through the complex Wiener filter to the prediction-error filter.
 - Figure idea: schematic showing spatial prediction across traces; before/after shot gather comparison; effect of dip variation on prediction quality.
 
 ## Section 7 — SVD and Cadzow filtering
@@ -209,7 +209,7 @@ By the end of this lecture students should be able to:
 
 ## Derivation documents needed
 
-1. `lecture_notes/derivations/fx_deconvolution_derivation.en.md` (and `.ru.md`)
+1. `lecture_notes/derivations/term03_lec04/fx_deconvolution_derivation.en.md` (and `.ru.md`)
    - Start from the linear event model in the time domain.
    - Fourier-transform to the frequency domain: time shift → phase factor.
    - Show that the complex amplitude at each frequency is a complex exponential in space.

@@ -414,4 +414,4 @@ corrections,
 - Hatton, Worthington & Makin (1986), *Seismic Data Processing: Theory and
   Practice*, Ch. 3.4.1 — practical parameter choices.
 - Wiki page on
-  [surface-consistent deconvolution](../../wiki/concepts/surface_consistent_deconvolution.md).
+  [surface-consistent deconvolution](../../../wiki/concepts/surface_consistent_deconvolution.md).

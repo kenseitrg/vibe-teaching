@@ -8,8 +8,8 @@ Lecture 06.
 
 > **Prerequisites.** Discrete convolution, the Fourier transform, and the
 > real-valued Wiener filter normal equations (see
-> [Wiener filter derivation](wiener_deconvolution_derivation.en.md) and
-> [PEF Z-transform derivation](pef_ztransform_derivation.en.md)). The only new
+> [Wiener filter derivation](../term01_lec06/wiener_deconvolution_derivation.en.md) and
+> [PEF Z-transform derivation](../term01_lec06/pef_ztransform_derivation.en.md)). The only new
 > ingredient here is that the data are **complex-valued**, which changes the
 > normal equations slightly (Section 4).
 
@@ -423,12 +423,12 @@ parallel over frequencies.
 
 - The normal equations in Section 4 have exactly the same structure as the
   real-valued case derived in the
-  [Wiener filter derivation](wiener_deconvolution_derivation.en.md); the only
+  [Wiener filter derivation](../term01_lec06/wiener_deconvolution_derivation.en.md); the only
   differences are the Hermitian transpose in place of the transpose and
   complex autocorrelations.
 - The prediction-filter/PEF relationship ($F(z) = 1 - z^{-1}H(z)$, zeros on
   the unit circle annihilate predictable components) is developed in the
-  [PEF Z-transform derivation](pef_ztransform_derivation.en.md). Section 3.2
+  [PEF Z-transform derivation](../term01_lec06/pef_ztransform_derivation.en.md). Section 3.2
   here is the spatial, complex-valued analogue.
 - Cadzow (Hankel-structured SVD) filtering, covered in Section 7 of the
   lecture, enforces the same "sum of exponentials" model algebraically: a

@@ -22,7 +22,7 @@ For any linear time-invariant causal system with frequency response $H(\omega)$,
 
 $$\operatorname{Re}H(\omega) = \frac{1}{\pi}\,\mathrm{P}\!\int \frac{\operatorname{Im}H(\omega')}{\omega'-\omega}\,d\omega', \qquad \operatorname{Im}H(\omega) = -\frac{1}{\pi}\,\mathrm{P}\!\int \frac{\operatorname{Re}H(\omega')}{\omega'-\omega}\,d\omega'$$
 
-Applied to the seismic propagation constant, the absorption law fixes the dispersion law. Full step-by-step derivation (causality → analyticity → KK → seismic application) in `lecture_notes/derivations/kramers_kronig_dispersion_derivation.en.md`.
+Applied to the seismic propagation constant, the absorption law fixes the dispersion law. Full step-by-step derivation (causality → analyticity → KK → seismic application) in `lecture_notes/derivations/term02_lec01/kramers_kronig_dispersion_derivation.en.md`.
 
 ## Futterman's dispersion law
 

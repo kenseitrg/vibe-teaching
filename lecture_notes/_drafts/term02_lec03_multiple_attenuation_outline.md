@@ -188,8 +188,8 @@ Reuse: `term01_lec06_predictive_decon.png` (gap/operator recap), `term02_lec02_t
 
 ### Derivation documents
 
-- `lecture_notes/derivations/srme_feedback_derivation.en.md` — from the feedback diagram to implicit/series/iterative forms; Neumann-series justification; surface-operator role; convergence in 1D. (Session 2 backbone; keeps main notes light.)
-- `lecture_notes/derivations/highres_radon_derivation.en.md` — LS parabolic Radon per frequency slice; from L2 to Cauchy/L1 sparsity; IRLS/iterative scheme. (Session 1 deep-dive.)
+- `lecture_notes/derivations/term02_lec04/srme_feedback_derivation.en.md` — from the feedback diagram to implicit/series/iterative forms; Neumann-series justification; surface-operator role; convergence in 1D. (Session 2 backbone; keeps main notes light.)
+- `lecture_notes/derivations/term02_lec03/highres_radon_derivation.en.md` — LS parabolic Radon per frequency slice; from L2 to Cauchy/L1 sparsity; IRLS/iterative scheme. (Session 1 deep-dive.)
 - Optional pointers only: tau-p period derivation stays inside the notes (one paragraph + figure).
 
 ---
