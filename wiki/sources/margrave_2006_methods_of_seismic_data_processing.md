@@ -28,7 +28,7 @@ concepts:
   - discrete_fourier_transform
   - aliasing
   - z_transform
-tags: [seismic-processing, fk-transform, tau-p, radon, slant-stack, rho-filter, spatial-aliasing, deconvolution, convolutional-model, minimum-phase, wiener-filter, predictive-decon, q-attenuation, lecture-notes, statics, residual-statics, floating-datum, layer-replacement, velocities, nmo, velocity-analysis, spectral-analysis, frequency-filtering, dft, aliasing]
+tags: [seismic-processing, fk-transform, tau-p, radon, slant-stack, rho-filter, spatial-aliasing, deconvolution, convolutional-model, minimum-phase, wiener-filter, predictive-decon, q-attenuation, lecture-notes, statics, residual-statics, floating-datum, layer-replacement, velocities, nmo, velocity-analysis, spectral-analysis, frequency-filtering, dft, aliasing, migration, exploding-reflector, stolt, phase-shift, kirchhoff, finite-difference]
 ---
 
 # Margrave (2006) — Methods of Seismic Data Processing
@@ -37,6 +37,7 @@ Course lecture notes for Geophysics 557/657, University of Calgary, Winter 2006.
 Extracted pages 125–205 cover minimum phase, the convolutional model, and deconvolution.
 **OCR-extracted pages 206–298 cover surface-consistent methods, velocity definitions, and normal moveout/stack.**
 **Extracted PDF pages 36–111 cover Chapter 2 signal-processing concepts: convolution, Fourier transforms, DFT, sampling, filtering, Z-transform, correlation, and spectral estimation. Pages 88–111 (§§2-53–2-76) cover wavelength components, apparent velocity, the 2-D f-k transform, spatial aliasing, τ-p transforms (projection-slice theorem), inverse τ-p (rho filter), and least-squares τ-p/f-k — extracted for Term 2 Lecture 02.**
+**Chapter 8, Migration Concepts (printed 8-1–8-52, PDF pp. 299–350): selected image-only pages visually reviewed for Term 2 Lectures 05–06; no OCR or full transcription.**
 
 ## Relevant chapters / sections
 
@@ -71,6 +72,11 @@ Extracted pages 125–205 cover minimum phase, the convolutional model, and deco
 | 7-6 to 7-9 | 266–269 | Dipping reflector NMO: stacking velocity = V / cos(δ) |
 | 7-10 to 7-14 | 270–275 | NMO in v(z) medium; Dix link between stacking and RMS velocities |
 | 7-15 to 7-29 | 276–298 | NMO removal, multiples, CMP stacking, ZOS model, Fresnel zones |
+| 8-2 to 8-13 | 300–311 | Normal-incidence dip, wavefront circles, diffraction and Huygens modelling |
+| 8-14 to 8-26 | 312–324 | Exploding-reflector model and Stolt F–K migration |
+| 8-27 to 8-39 | 325–337 | Phase-shift extrapolation; time versus depth migration |
+| 8-40 to 8-42 | 338–340 | 3-D Kirchhoff integral and weighted diffraction summation |
+| 8-43 to 8-52 | 341–350 | Finite-difference concepts and 15° one-way time migration |
 
 ## Key takeaways
 
@@ -176,6 +182,17 @@ Extracted pages 125–205 cover minimum phase, the convolutional model, and deco
 - Multiples have lower stacking velocities than primaries and are not flattened by the primary velocity, which helps attenuate them in CMP stacking.
 - The CMP stack can be viewed as a zero-offset section (ZOS) model; it collapses Fresnel zones and improves S/N.
 
+### Migration concepts (Chapter 8)
+
+References below use printed chapter pages. Here $v$ is physical velocity and $c=v/2$ is the zero-offset exploding-reflector speed; the chapter uses $v$ for both in different places (explicitly half speed on 8-49).
+
+- **Dip and diffraction (8-2, 8-6–8-8, 8-10–8-13).** In 2-D along dip at constant $v$, normal path lengths change by $\Delta x\sin\delta$. Thus $dt/dx=2\sin\delta/v$ and, on an equally scaled apparent-depth plot $z'=vt/2$, $\tan\alpha=\sin\delta$. On 8-2, in $v(z)$, half the zero-offset time slope is the conserved ray parameter and dip uses the local speed at the reflector, not the surface speed. The apparent point is at the bottom of a circle of radius $vt/2$; the true reflector is tangent to the circle, updip and shallower at the point of contact. For a point at $(x_P,z_P)$, the 8-11 geometry gives $T^2=(2z_P/v)^2+4(x-x_P)^2/v^2$: $x-x_P$ is lateral distance, not source–receiver offset. The five-point diffraction chart on 8-12 shows sample wavefronts focusing the second and fourth hyperbolae separately. Pair with 8-13, where the tails of point diffractions add to make the *unmigrated* dipping event. One input sample spreads along an image-space wavefront; one image point predicts a data-space diffraction curve. “Migration dip” on 8-10 is a ray angle from vertical, not generally geologic dip.
+- **Post-stack exploding reflector (8-14, 8-16–8-19).** A CMP stack approximates a zero-offset section, itself a composite, not a single shot wavefield. Let reflector points emit together at $t=0$ and travel upward at $c$ to reproduce primary two-way times; multiples and conversions are outside this model. Use 8-16’s geometry and 8-19’s flowchart: continue $d(x,t)=u(x,0,t)$ to successive datums, then put $u(x,z_k,0)$ at depth $z_k$ in the image. The flowchart’s sum means assembling distinct depth rows, not adding them into one trace. This is a geometric imaging model, not an assurance of true reflectivity amplitudes or an RTM shot imaging condition.
+- **Stolt (8-20–8-26).** For constant $c$, in angular units, $k_z^2=(\omega/c)^2-k_x^2$. Remap the propagating region at fixed $k_x$, interpolate onto the regular $(k_x,k_z)$ grid, multiply by $d\omega/dk_z=c k_z/\sqrt{k_x^2+k_z^2}$ on the positive-frequency branch, and inverse Fourier transform to $(x,z)$ (8-25–8-26). Outside $|k_x|\le |\omega|/c$ the mode is evanescent. The “folded fan” on 8-24 shows dip recovery. In cycles/m the 8-23 boundary $2f/v$ is $f/c$; use the same speed convention throughout. Use the Fourier sign pair of 8-25/8-30 ($+\omega t+k_z z$, with $z$ down) for the positive upgoing branch; 8-21 prints the opposite time sign with the same vertical sign, so its branch statement does not follow literally from that exponential. Use the conjugate branch for negative frequencies with real data.
+- **Phase shift and time versus depth (8-28–8-39).** With the 8-30/8-33 convention, multiply the positive-frequency spectrum by $e^{ik_z\Delta z}$ per step. In $c(z)$ the layer phases add (8-31–8-32, ignoring transmission losses). The split $k_z\Delta z=(\omega/c)\Delta z+(k_z-\omega/c)\Delta z$ separates bulk time advance from focusing; the second term vanishes at $k_x=0$. The 8-34–8-35 example uses five points at 200–1000 m with **exploding-reflector** speed 2000 m/s: stepping 200 m focuses the first at time zero with both terms, and advances the next apex from 0.2 s to 0.1 s. The lateral contrast on 8-39 skews the diffraction and shifts its apex; a laterally varying time advance changes the curve where focusing alone leaves the apex displaced. A tracewise stretch to $\tau(x,z)=\int_0^z dz'/c(x,z')$ changes display units, not lateral placement (8-36–8-38); the chapter’s time/depth equivalence after stretching is for $v(z)$ in its extrapolation model.
+- **Kirchhoff (8-40–8-42).** The planar-surface, constant-$c$, 3-D scalar ERM integral uses $dA=dx_0dy_0$ and range $R$ from surface sample location to image point. Its two terms scale as $(\cos\theta/R^2)u$ and $(\cos\theta/(cR))\partial_t u$, with prefactor $1/(2\pi)$. The far-field term dominates for $|\omega|R/c\gg1$. For the normal obliquity use $\cos\theta=z/R$; 8-40 prints horizontal range divided by $R$, which incorrectly zeros the weight at vertical incidence. Equation (1) on 8-40 is written with retarded time $t-R/c$; it does not yield 8-41’s positive $R/c$ by setting $t=0$. With positive recording times the downward continuation reads $u(t+R/c)$ and the far-field derivative changes sign relative to the retarded kernel. For migration sample at $T=R/c$ after filtering, weight by obliquity and spreading, and sum over the surface. In variable velocity use ray-computed times, not $R$ divided by the speed at the output point; 8-41 itself calls for ray tracing and accurate interpolation. For a true 2-D line the far-field filter is a half derivative, not the 3-D full derivative (8-41). Irregular geometry and target-only imaging are advantages noted on 8-42.
+- **One-way finite differences (8-46–8-52).** Approximate the one-way square root, turn the approximation into a PDE, difference the derivatives, and solve recursively. The 15° example keeps only the leading focusing term $k_z-\omega/c\approx-c k_x^2/(2\omega)$ (8-47–8-48); compare the parabolic and exact curves on 8-48. In 8-47 the squared quantity is $a=(c k_x/\omega)^2=\sin^2\theta$ and $\sqrt{1-a}=1-a/2-a^2/8+\cdots$, not the printed positive fourth-power term. The focusing-only time scheme images on the $t=\tau$ diagonal (8-51), equivalent to sampling residual time zero once the bulk advance is included. Local velocity coefficients allow lateral variation but do not cure dip error or restore the opposite propagation branch. Separate the one-way angular approximation from grid dispersion (8-52); neither is a limitation of all FD methods by definition.
+
 ### Practical notes
 - Real data are non-stationary: the wavelet changes with time because of attenuation and with offset because of arrays/ghosts.
 - Arrays of sources/receivers create a variable embedded wavelet, violating strict stationarity assumptions.
@@ -199,6 +216,7 @@ Extracted pages 125–205 cover minimum phase, the convolutional model, and deco
 - Residual statics linear system structure (page 226).
 - Linear `v(z)` circular raypaths (page 259).
 - NMO hyperbola family and dip-dependent NMO (pages 263–269).
+- Chapter 8 (printed): three plots of a dipping bed (8-6), tangent wavefronts (8-7–8-8), wavefield slices and continuation loop (8-16–8-19), Stolt remapping (8-23–8-26), focusing versus time advance (8-34–8-35), shifted diffraction apex under a lateral velocity contrast (8-39), weighted Kirchhoff curve-to-point sketch (8-41), and 15° dispersion and imaging diagonal (8-48, 8-51).
 
 ## Relation to lecture notes
 - Good source for the Hilbert-transform link between amplitude and phase spectrum.
@@ -207,3 +225,4 @@ Extracted pages 125–205 cover minimum phase, the convolutional model, and deco
 - **Chapter 2 directly supports Term 1 Lecture 5 (spectral analysis and frequency filtering).**
 - **Sections 2-53–2-76 are the primary reference for Term 2 Lecture 02 (linear noise attenuation: FK spectrum, spatial aliasing, τ-p, rho filter, LS teaser) and for its derivation document (projection-slice theorem → rho filter).**
 - Chapters 5–7 directly support Term 1 Lecture 03 (kinematics, velocities, field statics) and Lecture 04 (advanced statics, residual statics, floating datum, velocity-analysis link).
+- **Chapter 8 supports Term 2 Lecture 05 (migration geometry and post-stack Kirchhoff) and the one-way wavefield portion of Lecture 06 (Stolt, phase shift, finite differences).** Use other sources for the RTM shot workflow and common-image gather QC.

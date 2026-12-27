@@ -232,6 +232,15 @@ Keep this consistent in figures and notes. Add new symbols here once settled.
 | — | MBWP (Model-Based Wavelet Processing) | модельно-ориентированная обработка импульса (MBWP) |
 | FWI | Full-waveform inversion | полноволновая инверсия (ПВИ); FWI |
 | RTM | Reverse-time migration | обратная временная миграция (RTM) |
+| $m$, $X$ | Midpoint and signed full offset (migration lectures) | средняя точка и полное удаление со знаком |
+| $P=(x_P,z_P)$ | Image point in a 2-D section | точка изображения на двумерном разрезе |
+| $\delta$, $\alpha$ | True dip and apparent dip on a scaled depth section | истинный и кажущийся углы наклона |
+| $\tau$ | Vertical two-way image time (migration) | вертикальное двойное время на изображении |
+| $c=v/2$ | Exploding-reflector speed | скорость в модели взрывающейся границы |
+| $T_s$, $T_r$ | Source and receiver one-way traveltimes to an image point | времена пробега от источника и от приёмника до точки изображения |
+| $u_s$, $u_r$ | Source and receiver wavefields in RTM | волновые поля источника и приёмников в RTM |
+| CIG | Common-image gather | сейсмограмма общей точки изображения |
+| RMO | Residual moveout | остаточный кинематический сдвиг |
 | $m$ | Earth model (gridded velocity/parameters) | модель среды (сеточная модель скоростей/параметров) |
 | $d_\text{obs}$, $d_\text{cal}$ | Observed (field) / calculated (modelled) data | наблюдённые / расчётные (модельные) данные |
 | $C(m)$, $E(m)$ | FWI misfit (objective) function | функция невязки (целевая функция) FWI |

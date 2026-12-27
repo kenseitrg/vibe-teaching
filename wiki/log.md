@@ -1051,3 +1051,7 @@ Redesigned the DRP figure around one source–receiver pair: highlight the water
 ## 2026-11-29 — Derivation organization
 
 Moved derivation sources and accompanying PDFs into lecture-specific folders under `lecture_notes/derivations/`; updated current references. Historical paths above reflect their original locations.
+
+## 2026-12-20 — Term 2 Lectures 05–06: migration and imaging
+
+Added source guides for Gerritsma I–III, Robein's Kirchhoff and RTM teaching sequences, and Gray et al. (2001). Extended the Margrave guide with a visual review of selected Chapter 8 pages; recorded the coordinate, sign and speed conventions used in class. Added [Kirchhoff](concepts/kirchhoff_migration.md) and [wavefield migration](concepts/wavefield_migration.md) concept pages and teaching sequences for [Lecture 05](lecture_ready/term02_lec05_migration_geometry_and_kirchhoff.md) and [Lecture 06](lecture_ready/term02_lec06_wavefield_migration_and_rtm.md).

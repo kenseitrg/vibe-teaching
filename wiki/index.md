@@ -42,6 +42,8 @@ This wiki is a persistent, compounding knowledge base for the undergraduate seis
 | [First-break picking](concepts/first_break_picking.md) | Identifying first-arrival times for refraction statics and QC | draft |
 | [Diving-wave tomography](concepts/diving_wave_tomography.md) | Turning-ray tomography for near-surface velocity models | draft |
 | [Effective velocity](concepts/effective_velocity.md) | Stacking/NMO velocity after static corrections and its biases | draft |
+| [Kirchhoff migration](concepts/kirchhoff_migration.md) | Diffraction curves, isochrons, velocity and image placement | draft |
+| [Wavefield migration](concepts/wavefield_migration.md) | Stolt, phase shift, finite differences and shot RTM | draft |
 | [Migration datum](concepts/migration_datum.md) | Reference surface for migration and replacement velocity | draft |
 | [Near-surface velocity model](concepts/near_surface_velocity_model.md) | Shallow velocity model for statics and migration datums | draft |
 | [Common midpoint (CMP)](concepts/common_midpoint.md) | CMP/CDP gather, fold, stacking | draft |
@@ -102,7 +104,11 @@ This wiki is a persistent, compounding knowledge base for the undergraduate seis
 | [Verschuur (2006)](sources/verschuur_2006_predictive_deconvolution.md) | EAGE EET 03 — Predictive Deconvolution | course slides | reviewed |
 | [CGG ODT04 Part 1](sources/cgg_odt04_deconvolution_part1_wavelet.md) | ODT04 Deconvolution Part 1: The Seismic Wavelet | training slides | reviewed |
 | [Hatton, Worthington & Makin (1986)](sources/hatton_worthington_makin_1986_seismic_data_processing.md) | Seismic Data Processing: Theory and Practice | textbook | reviewed |
-| [Margrave (2006)](sources/margrave_2006_methods_of_seismic_data_processing.md) | Methods of Seismic Data Processing — lecture notes | lecture notes | reviewed |
+| [Margrave (2006)](sources/margrave_2006_methods_of_seismic_data_processing.md) | Methods of Seismic Data Processing, including Ch. 8 migration | lecture notes | reviewed |
+| [Gerritsma (2020)](sources/gerritsma_2020_migration.md) | Migration and Velocity Model Building I–III | course | draft |
+| [Gray et al. (2001)](sources/gray_et_al_2001_seismic_migration.md) | Seismic migration problems and solutions | paper | draft |
+| [Robein (2016) — Kirchhoff](sources/robein_2016_kirchhoff.md) | Depth/time imaging, common offsets and model QC | course | draft |
+| [Robein (2016) — RTM](sources/robein_2016_rtm.md) | Shot reconstruction, imaging and correlation artifacts | course | draft |
 | [Yilmaz (2001) Vol. 1](sources/yilmaz_2001_seismic_data_analysis_deconvolution.md) | Seismic Data Analysis — deconvolution chapter | textbook | reviewed |
 | [Yilmaz (2001) Vol. 2 §6.3](sources/yilmaz_2001_seismic_data_analysis_taup.md) | Seismic Data Analysis — slant-stack (τ-p) transformation | textbook | draft |
 | [Zhou & Greenhalgh (1994)](sources/zhou_greenhalgh_1994_linear_parabolic_taup.md) | Linear and parabolic τ-p transforms revisited | paper | draft |
@@ -236,6 +242,8 @@ This wiki is a persistent, compounding knowledge base for the undergraduate seis
 | [Term 3 Lecture 7 — Introduction to Full-Waveform Inversion](lecture_ready/term03_lec07_introduction_to_fwi.md) | term03_lec07 | draft |
 | [Term 2 Lecture 3 — Multiple Attenuation I (Kinematic Methods)](lecture_ready/term02_lec03_multiple_attenuation_kinematics.md) | term02_lec03 | lecture-ready |
 | [Term 2 Lecture 4 — Multiple Attenuation II (Prediction Methods)](lecture_ready/term02_lec04_multiple_attenuation_prediction.md) | term02_lec04 | lecture-ready; single-trace SRME workflow and separate norm/filter-length demos |
+| [Term 2 Lecture 5 — Migration geometry and Kirchhoff migration](lecture_ready/term02_lec05_migration_geometry_and_kirchhoff.md) | term02_lec05 | draft |
+| [Term 2 Lecture 6 — Wavefield migration and RTM](lecture_ready/term02_lec06_wavefield_migration_and_rtm.md) | term02_lec06 | draft |
 
 ---
 
